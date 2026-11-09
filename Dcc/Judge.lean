@@ -231,7 +231,7 @@ deriving Repr
 
 open Dsl in
 inductive Sigma'.C.type : Expr → Expr → Level → Expr → Type
-  | mk : QuotSort C (DCC (Σ A B)) s → Sigma'.C.type A B s (DCC ((Π (`𝟙 A) (`𝟙 (Π B (Λ A B C)))) ∗))
+  | mk : QuotSort C τ₀ s → Sigma'.C.type A B s (DCC ((Π (`𝟙 A) (`𝟙 (Π B (Λ A B C)))) ∗))
 deriving Repr
 
 open Dsl in
@@ -243,8 +243,8 @@ def read_sigma'_C_type (τ : Expr) : Except (TypeError τ) ((A : Expr) × (B : E
   open Dsl in match τ with
   | (DCC ((Π (`𝟙 A) (`𝟙 (Π B (Λ __A __B C)))) ∗)) =>
     if heq : (DCC ((Π (`𝟙 A) (`𝟙 (Π B (Λ __A __B C)))) ∗)) = (DCC ((Π (`𝟙 A) (`𝟙 (Π B (Λ A B C)))) ∗)) then
-      match C.view_quot_sort (DCC (Σ A B)) with
-      | .ok ⟨_, h_quot⟩ =>
+      match C.read_quot_sort with
+      | .ok ⟨_, _, h_quot⟩ =>
         .ok ⟨_, _, _, heq ▸ (Sigma'.C.type.mk h_quot)⟩
       | .error e => .error (.sub C e)
     else
@@ -273,17 +273,17 @@ def view_sigma'_C_type₁ (τ B : Expr) : Except (TypeError τ) ((A : Expr) × (
 @[dcc_judge, aesop safe destruct (rule_sets := [DccReduce])]
 def Sigma'.C.type.complete₂ (h : Sigma'.C.type A B s τ) : view_sigma'_C_type τ A B = .ok ⟨s, h⟩ := by
   match h with
-  | ⟨h⟩ => simp [view_sigma'_C_type, read_sigma'_C_type, h.complete₁]
+  | ⟨h⟩ => simp [view_sigma'_C_type, read_sigma'_C_type, h.complete]
 
 @[dcc_judge, aesop safe destruct (rule_sets := [DccReduce])]
 def Sigma'.C.type.complete₁ (h : Sigma'.C.type A B s τ) : view_sigma'_C_type₁ τ B = .ok ⟨A, s, h⟩ := by
   match h with
-  | ⟨h⟩ => simp [view_sigma'_C_type₁, read_sigma'_C_type, h.complete₁]
+  | ⟨h⟩ => simp [view_sigma'_C_type₁, read_sigma'_C_type, h.complete]
 
 @[dcc_judge, aesop safe destruct (rule_sets := [DccReduce])]
 def Sigma'.C.type.complete₀ (h : Sigma'.C.type A B s τ) : read_sigma'_C_type τ = .ok ⟨A, B, s, h⟩ := by
   match h with
-  | ⟨h⟩ => simp [read_sigma'_C_type, h.complete₁]
+  | ⟨h⟩ => simp [read_sigma'_C_type, h.complete]
 
 def Arrow.is_norm (h : Arrow A B τ) (hn : IsNorm Red τ) : (IsNorm Red A) ×' (IsNorm Red B) :=
   match h with
@@ -1280,12 +1280,12 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
               match τ_C.view_sigma'_C_type A B with
               | .ok ⟨_, h_τ_C⟩ =>
                 .ok ⟨_, .pair (heq ▸ ht_M) ht_C (reduce_reduces rfl) (heq₂ ▸ ht_N) h_τ_C⟩
-              | .error e => .error (.sub τ_C e)
-            else .error (.sub N (.unexpected τ_N N))
-          | .error e => .error (.sub N e)
-        | .error e => .error (.sub C e)
+              | .error e => .error (.mark 5 (.sub τ_C e))
+            else .error (.mark 4 (.sub N (.unexpected τ_N N)))
+          | .error e => .error (.mark 3 (.sub N e))
+        | .error e => .error (.mark 2 (.sub C e))
       else
-        .error (.sub M (.unexpected M (DCC ((Π (`𝟙 A) (`𝟙 B)) ∗))))
+        .error (.mark 1 (.sub M (.unexpected M (DCC ((Π (`𝟙 A) (`𝟙 B)) ∗)))))
     | .error e => .error (.sub M e)
     | .ok ⟨τ_M, _⟩ => .error (.sub M (.unexpected M τ_M))
   | DCC (Π B C) =>

@@ -536,8 +536,8 @@ inductive AbstractConst : (Γ : Ctx) → (c : LConst) → (e' : Expr) → (Value
 deriving Repr
 
 open Dsl in
-def app_is_value (hn_Γ₁ : IsCtx (DCC (! Γ))) (hv₁ : Value M') (hv₂ : Value N') (hv₃ : Value A) (hv₄ : Value B) (hv₅ : Value C₃) : Value (DCC (∘ (Eval A B M') (⟨,⟩C₃ (Id Γ) (Λ Γ (`Γ Γ) (∘ N' (Fst (`Γ Γ))))))) :=
-  (.points₂ (by point_arity) (.points₃ (by point_arity) hv₃ hv₄ hv₁) (.points₃ (by point_arity) hv₅ (.points₁ (by change point_arity (DCC (Id Γ)) = _; point_arity) hn_Γ₁.bang₀.is_value) (.points₃ (by change point_arity (DCC (Λ Γ (`Γ Γ) (∘ N' (Fst (`Γ Γ))))) = _; grind) hn_Γ₁.bang₀.is_value (.points₂ (by change (DCC (`Γ Γ)).point_arity = _; grind) hn_Γ₁.bang₀.is_value hn_Γ₁.bang₀.is_value) (.points₂ (by change point_arity (DCC (∘ N' (Fst (`Γ Γ)))) =_; grind) hv₂ (.points₁ (by change (DCC (Fst (`Γ Γ))).point_arity = _; grind) (.points₂ (by change (DCC (`Γ Γ)).point_arity = _; grind) hn_Γ₁.bang₀.is_value hn_Γ₁.bang₀.is_value))))))
+def app_is_value (hn_Γ₁ : IsCtx (DCC (! Γ))) (hv₁ : Value M') (hv₂ : Value N') (hv₃ : Value A) (hv₄ : Value B) (hv₅ : Value C₃) : Value (DCC (∘ (Eval A B M') (⟨,⟩C₃ (Id Γ) (Λ Γ (`Γ Γ) (∘ N' (Snd (`Γ Γ))))))) :=
+  (.points₂ (by point_arity) (.points₃ (by point_arity) hv₃ hv₄ hv₁) (.points₃ (by point_arity) hv₅ (.points₁ (by change point_arity (DCC (Id Γ)) = _; point_arity) hn_Γ₁.bang₀.is_value) (.points₃ (by change point_arity (DCC (Λ Γ (`Γ Γ) (∘ N' (Snd (`Γ Γ))))) = _; grind) hn_Γ₁.bang₀.is_value (.points₂ (by change (DCC (`Γ Γ)).point_arity = _; grind) hn_Γ₁.bang₀.is_value hn_Γ₁.bang₀.is_value) (.points₂ (by change point_arity (DCC (∘ N' (Snd (`Γ Γ)))) =_; grind) hv₂ (.points₁ (by change (DCC (Snd (`Γ Γ))).point_arity = _; grind) (.points₂ (by change (DCC (`Γ Γ)).point_arity = _; grind) hn_Γ₁.bang₀.is_value hn_Γ₁.bang₀.is_value))))))
 
 open Dsl in
 inductive Abstract : (Γ : Ctx) → (e : LExpr) → (e' : Expr) → (Value e') → Type
@@ -549,9 +549,9 @@ inductive Abstract : (Γ : Ctx) → (e : LExpr) → (e' : Expr) → (Value e') �
     → (C₁ x₁) →ᵦ B
     → (hv₃ : Value A)
     → (hv₄ : Value B)
-    → Judge (DCC (∘ y' (Fst B))) (DCC ((Π (`⊤ A₃) (`⊤ (Π B₃ C₃))) ∗))
+    → Judge (DCC (∘ y' (Snd B))) (DCC ((Π (`⊤ A₃) (`⊤ (Π B₃ C₃))) ∗))
     → (hv₅ : Value C₃)
-    → Abstract ⟨DCC (! Γ), hn_Γ₁⟩ (.sigma_mk u v _A _B x y) (DCC (⟨,⟩C₃ x' (Λ A B (∘ y' (Fst B)))))
+    → Abstract ⟨DCC (! Γ), hn_Γ₁⟩ (.sigma_mk u v _A _B x y) (DCC (⟨,⟩C₃ x' (Λ A B (∘ y' (Snd B)))))
       (.points₃ (by point_arity) hv₅ hv₁
         (.points₃ (by point_arity) hv₃ hv₄
           (.points₂ (by change point_arity (DCC (∘ y' (Fst B))) = _; grind) hv₂
@@ -596,10 +596,10 @@ inductive Abstract : (Γ : Ctx) → (e : LExpr) → (e' : Expr) → (Value e') �
     → (C₂ x₂) →ᵦ B
     → (hv₃ : Value A)
     → (hv₄ : Value B)
-    → Judge (DCC (Λ Γ (`Γ Γ) (∘ N' (Fst (`Γ Γ))))) (DCC ((Π B₃ C₃) x₃))
+    → Judge (DCC (Λ Γ (`Γ Γ) (∘ N' (Snd (`Γ Γ))))) (DCC ((Π B₃ C₃) x₃))
     → (C₃ x₃ (hole C₃.max_hole.succ)) →ᵦ ((Π B₄ C₄) x₄)
     → (hv₅ : Value C₄)
-    → Abstract ⟨DCC (! Γ), hn_Γ₁⟩ (.app M N) (DCC (∘ (Eval A B M') (⟨,⟩C₄ (Id Γ) (Λ Γ (`Γ Γ) (∘ N' (Fst (`Γ Γ))))))) (app_is_value hn_Γ₁ hv₁ hv₂ hv₃ hv₄ hv₅)
+    → Abstract ⟨DCC (! Γ), hn_Γ₁⟩ (.app M N) (DCC (∘ (Eval A B M') (⟨,⟩C₄ (Id Γ) (Λ Γ (`Γ Γ) (∘ N' (Snd (`Γ Γ))))))) (app_is_value hn_Γ₁ hv₁ hv₂ hv₃ hv₄ hv₅)
 deriving Repr
 
 open Dsl in
@@ -756,7 +756,7 @@ def Ctx.abstract (Γ : Ctx) (e : LExpr) : SeekM (Σ (e' : Expr) (hv : Value e'),
       match τ₁, τ₂ with
       | (DCC ((Π B₁ C₁) x₁)), (DCC ((Π B₂ C₂) x₂)) =>
         let (hv₃, hv₄) ← Prod.mk <$> (Expr.as_value? (reduce Red (DCC (B₁ x₁))).fst) <*> (Expr.as_value? (reduce Red (DCC (C₁ x₁))).fst)
-        match ← (guard_type_error (DCC (∘ y' (Fst #((reduce Red (DCC (C₁ x₁))).fst)))).infer) with
+        match ← (guard_type_error (DCC (∘ y' (Snd #((reduce Red (DCC (C₁ x₁))).fst)))).infer) with
         | ⟨(DCC ((Π (`⊤ A₃) (`⊤ (Π B₃ C₃))) ∗)), ht₃⟩ =>
           let hv₅ ← Expr.as_value? C₃
           return ⟨_, _, .sigma_mk h₁ h₂ ht₁ ht₂ ⟨reduce_sound_fst rfl, reduce_norm_fst rfl⟩ ⟨reduce_sound_fst rfl, reduce_norm_fst rfl⟩ hv₃ hv₄ ht₃ hv₅⟩
@@ -827,7 +827,7 @@ def Ctx.abstract (Γ : Ctx) (e : LExpr) : SeekM (Σ (e' : Expr) (hv : Value e'),
       match τ₁, τ₂ with
       | (DCC ((Π B₁ C₁) x₁)), (DCC ((Π B₂ C₂) x₂)) =>
         let (hv₃, hv₄) ← Prod.mk <$> (seek_to x ⟨Γ, hn_Γ.bang₀⟩ (Expr.as_value? (reduce Red (DCC (B₁ x₁))).fst)) <*> (seek_to y ⟨Γ, hn_Γ.bang₀⟩ (Expr.as_value? (reduce Red (DCC (C₂ x₂))).fst))
-        match ← (guard_type_error (DCC (Λ Γ (`Γ Γ) (∘ y' (Fst (`Γ Γ))))).infer) with
+        match ← (guard_type_error (DCC (Λ Γ (`Γ Γ) (∘ y' (Snd (`Γ Γ))))).infer) with
         | ⟨(DCC ((Π B₃ C₃) x₃)), ht₃⟩ =>
           match heq : Expr.reduce_all (DCC (C₃ x₃ (hole C₃.max_hole.succ))) with
           | DCC ((Π B₄ C₄) x₄) =>

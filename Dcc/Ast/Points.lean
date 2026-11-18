@@ -191,6 +191,32 @@ theorem set_points_eq_set_points₃ : set_points e ⟨#[x, y, z], h⟩ = (e.set_
   any_goals (grind)
   any_goals (simp [set_points, points])
 
+theorem set_points_eq_set_points₃_arr₃ (heq : point_arity e = 3) :
+  set_points e ⟨#[x, y, z], h⟩ = (e.set_points (((e.points.set n (h := hlt₁) x).set (m + n.succ) (h := hlt₂) y).set (o + (m + n.succ).succ) (h := hlt₃) z)) := by
+  induction e
+  any_goals (grind)
+  any_goals (simp [set_points, points]; try grind)
+
+theorem set_points_eq_set_points₃_arr₄₁ (heq : point_arity e = 4) :
+  set_points e ⟨#[x, y, z, e.points[3]], (by simp [heq])⟩ = (e.set_points (((e.points.set 0 (h := hlt₁) x).set (m + 1) (h := hlt₂) y).set (o + (m + 1).succ) (h := hlt₃) z)) := by
+  induction e
+  any_goals (grind)
+
+theorem set_points_eq_set_points₃_arr₄₂ (heq : point_arity e = 4) :
+  set_points e ⟨#[e.points[0], x, y, z], (by simp [heq])⟩ = (e.set_points (((e.points.set 1 (h := hlt₁) x).set (m + 2) (h := hlt₂) y).set (o + (m + 2).succ) (h := hlt₃) z)) := by
+  induction e
+  any_goals (grind)
+
+theorem set_points_eq_set_points₃_arr₄₃ (heq : point_arity e = 4) :
+  set_points e ⟨#[x, y, e.points[2], z], (by simp [heq])⟩ = (e.set_points (((e.points.set 0 (h := hlt₁) x).set 1 (h := hlt₂) y).set (o + 3) (h := hlt₄) z)) := by
+  induction e
+  any_goals (grind)
+
+theorem set_points_eq_set_points₃_arr₄₂₃ (heq : point_arity e = 4) :
+  set_points e ⟨#[x, e.points[1], y, z], (by simp [heq])⟩ = (e.set_points (((e.points.set 0 (h := hlt₁) x).set 2 (h := hlt₂) y).set (o + 3) (h := hlt₄) z)) := by
+  induction e
+  any_goals (grind)
+
 theorem set_points_eq_set_points₄ : set_points e ⟨#[x, y, z, z'], h⟩ = (e.set_points ((((e.points.set 0 (h := by grind) x).set 1 (h := by grind) y).set 2 (h := by grind) z).set 3 (h := by grind) z')) := by
   induction e
   any_goals (grind)

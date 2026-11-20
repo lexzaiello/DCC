@@ -8,10 +8,14 @@ namespace Expr
 open Dsl
 
 inductive RedEta : Expr → Expr → Prop
+  | idl       : RedEta (DCC (∘ (Id A) x)) x
   | eval_curr : RedEta (DCC (Eval A B (Λ A₂ B₂ x))) x
-  | point : (n : ℕ) → (h : n < point_arity e) → RedEta ((points e).get ⟨n, h⟩) p' → RedEta e (e.set_points ((points e).set n p'))
-  | congrFun : RedEta f f' → RedEta (DCC? (f x)) (DCC? (f' x))
-  | congrArg : RedEta x x' → RedEta (DCC? (f x)) (DCC? (f x'))
+  | point     : (n : ℕ)
+    → (h : n < point_arity e)
+    → RedEta ((points e).get ⟨n, h⟩) p'
+    → RedEta e (e.set_points ((points e).set n p'))
+  | congrFun  : RedEta f f' → RedEta (DCC? (f x)) (DCC? (f' x))
+  | congrArg  : RedEta x x' → RedEta (DCC? (f x)) (DCC? (f x'))
 
 theorem RedEta.decreasing (h : RedEta A B) : B.size < A.size := by
   induction h
@@ -26,6 +30,7 @@ theorem RedEta.decreasing (h : RedEta A B) : B.size < A.size := by
 @[dcc_force_reduce, dcc_force_aff, aesop unsafe norm (rule_sets := [DccForceReduce])]
 def step_eta_head? (e : Expr) : Option ((e' : Expr) × (PULift.{1, 0} (RedEta e e'))) :=
   match e with
+  | DCC (∘ (Id A) x)
   | DCC (Eval A B (Λ A₂ B₂ x)) => .some ⟨_, ⟨by constructor⟩⟩
   | _ => .none
 
@@ -179,6 +184,66 @@ theorem RedEta.conf_point (h₁ : RedEta ((points e).get ⟨n, hn⟩) p') (h₂ 
   | .inr (.inr (.inl heq)) =>
     cases e
     any_goals (grind only [points, point_arity])
+    case comp x y =>
+      cases x
+      case id A =>
+        match n with
+        | 0 =>
+          match h₂ with
+          | .idl =>
+            match h₁ with
+            | .point 0 hn hr =>
+              exact ⟨_, .single (by constructor), .refl⟩
+          | .point 0 hn hr =>
+            have ⟨_, h₁, h₂⟩ := h hr
+            refine ⟨_, eta_mk_point' h₁ (n := 0) (hn := ?_) (heq := ?_), eta_mk_point' h₂ (n := 0) (hn := ?_) (heq := ?_)⟩
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+          | .point 1 hn hr =>
+            simp [points, set_points]
+            exact ⟨_, .single (.point 1 (by simp [point_arity]) hr), .single (.point 0 (by simp [point_arity]) h₁)⟩
+        | 1 =>
+          match h₂ with
+          | .idl =>
+            exact ⟨_, .single (by constructor), .single h₁⟩
+          | .point 1 hn hr =>
+            have ⟨_, h₁, h₂⟩ := h hr
+            refine ⟨_, eta_mk_point' h₁ (n := 1) (hn := ?_) (heq := ?_), eta_mk_point' h₂ (n := 1) (hn := ?_) (heq := ?_)⟩
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+          | .point 0 hn hr =>
+            simp [points, set_points]
+            exact ⟨_, .single (.point 0 (by simp [point_arity]) hr), .single (.point 1 (by simp [point_arity]) h₁)⟩
+      any_goals (
+        match n with
+        | 0 =>
+          match h₂ with
+          | .point 0 hn hr =>
+            have ⟨_, h₁, h₂⟩ := h hr
+            refine ⟨_, eta_mk_point' h₁ (n := 0) (hn := ?_) (heq := ?_), eta_mk_point' h₂ (n := 0) (hn := ?_) (heq := ?_)⟩
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+          | .point 1 hn hr =>
+            simp [points, set_points]
+            exact ⟨_, .single (.point 1 (by simp [point_arity]) hr), .single (.point 0 (by simp [point_arity]) h₁)⟩
+        | 1 =>
+          match h₂ with
+          | .point 1 hn hr =>
+            have ⟨_, h₁, h₂⟩ := h hr
+            refine ⟨_, eta_mk_point' h₁ (n := 1) (hn := ?_) (heq := ?_), eta_mk_point' h₂ (n := 1) (hn := ?_) (heq := ?_)⟩
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+          | .point 0 hn hr =>
+            simp [points, set_points]
+            exact ⟨_, .single (.point 0 (by simp [point_arity]) hr), .single (.point 1 (by simp [point_arity]) h₁)⟩)
     any_goals (
       match n with
       | 0 =>
@@ -368,6 +433,12 @@ theorem RedEta.conf_point (h₁ : RedEta ((points e).get ⟨n, hn⟩) p') (h₂ 
 theorem RedEta.conf (h₁ : RedEta A B) (h₂ : RedEta A C) : ∃ D, Relation.ReflTransGen RedEta B D ∧ Relation.ReflTransGen RedEta C D := by
   induction h₁ generalizing C
   · match h₂ with
+    | .idl => exact ⟨_, .refl, .refl⟩
+    | .point 0 hn (.point 0 hn₂ hr) =>
+      exact ⟨_, .refl, .single (by constructor)⟩
+    | .point 1 hn hr =>
+      exact ⟨_, .single hr, .single (by constructor)⟩
+  · match h₂ with
     | .eval_curr => exact ⟨_, .refl, .refl⟩
     | .point 0 hn hr
     | .point 1 hn hr => exact ⟨_, .refl, .single (by constructor)⟩
@@ -441,6 +512,7 @@ theorem RedEta.semi_complete {A B : Expr} (hr : A.RedEta B) : ∃ B', ∃ (h : A
           exact ⟨_, .point 0 (by assumption) hr', by simp [heq']⟩
     case h_3 =>
       cases hr
+      case idl => simp [step_eta_head?] at heq_none
       any_goals (grind)
       case point hn hr =>
         expose_names
@@ -537,9 +609,81 @@ decreasing_by
   any_goals (grind)
 
 @[dcc_rel, aesop norm (rule_sets := [DccRel])]
-instance Red.instSemicomplete : SemiComplete RedEta := ⟨RedEta.semi_complete⟩
+instance RedEta.instSemicomplete : SemiComplete RedEta := ⟨RedEta.semi_complete⟩
 
 @[dcc_rel, aesop norm (rule_sets := [DccRel])]
-instance instComplete : Complete (Relation.ReflTransGen RedEta) (P := IsNorm RedEta) := RedEta.instRedRel.instComplete
+instance RedEta.instComplete : Complete (Relation.ReflTransGen RedEta) (P := IsNorm RedEta) := RedEta.instRedRel.instComplete
+
+inductive RedEtaNorm : Expr → Expr → Type
+  | mk : (hr : Relation.ReflTransGen RedEta A B) → (hn : IsNorm RedEta B) → RedEtaNorm A B
+deriving Repr
+
+@[aesop safe forward (rule_sets := [DccReduce]), dcc_rel]
+def RedEtaNorm.complete {A B : Expr} (h : RedEtaNorm A B) : (reduce RedEta A).fst = B :=
+  match h with
+  | ⟨hr, hn⟩ => by
+    have ha := reduce_complete_fst hr hn
+    simp [ha]
+
+@[aesop safe forward (rule_sets := [DccReduce]), dcc_rel]
+def RedEtaNorm.complete_fst {A : Expr} (h : RedEtaNorm A B) : (reduce RedEta A).fst = B :=
+  match h with
+  | ⟨hr, hn⟩ => by
+    have ha := reduce_complete_fst hr hn
+    simp [ha]
+
+@[aesop safe forward (rule_sets := [DccReduce]), dcc_rel]
+def RedEtaNorm.complete_snd {A : Expr} (h : RedEtaNorm A B) : (reduce RedEta A).snd = ⟨reduce_sound rfl⟩ :=
+  match h with
+  | ⟨hr, hn⟩ => by simp
+
+def RedEtaNorm.out_eq {A B : Expr} (h : RedEtaNorm A B) : B = (reduce RedEta A).fst :=
+  match h with
+  | .mk hr hn => by
+    have heq := reduce_complete hr hn
+    aesop
+
+@[ext]
+def RedEtaNorm.ext (h₁ h₂ : RedEtaNorm A B) : h₁ = h₂ := by
+  match h₁ with
+  | ⟨hr₁, hn₁⟩ =>
+    match h₂ with
+    | ⟨hr₂, hn₂⟩ =>
+      dcc_simp_all
+
+@[dcc_reduce, aesop safe destruct (rule_sets := [DccReduce])]
+def RedEtaNorm.unique {A : Expr} (h₁ : RedEtaNorm A B) (h₂ : RedEtaNorm A C) : B = C :=
+  match h₁, h₂ with
+  | ⟨ha, hb⟩, ⟨hc, hd⟩ => norm_unique ha hb hc hd
+
+def RedEtaNorm.heq (h₁ : RedEtaNorm A B) (h₂ : RedEtaNorm A C) : h₁ ≍ h₂ := by
+  have heq := h₁.unique h₂
+  cases h₁
+  cases h₂
+  congr!
+
+def RedEtaNorm.elim_norm (hr : RedEtaNorm A B) (hn : IsNorm RedEta A) : B = A :=
+  match hr with
+  | ⟨hr, _hn⟩ => by
+    have h := hn.unique_refl hr
+    cases h
+    grind
+
+def RedEtaNorm.push_head {A : Expr} (hrt : RedEtaNorm A C) (hr : RedEta A B) : RedEtaNorm B C :=
+  match hrt with
+  | ⟨hrt, hn⟩ =>
+    ⟨by
+      have ⟨_, h₁, h₂⟩ := RedEta.instRedRel.globally_confluent.conf hrt (.single hr)
+      exact hn.unique_refl h₁ ▸ h₂, hn⟩
+
+
+syntax gen_dcc "→η" gen_dcc : term
+
+open Dsl in
+macro_rules
+  | `($A:gen_dcc →η $B:gen_dcc) => `(RedEtaNorm (DCC $A) (DCC $B))
+
+def eta_reduce_reduces {A B : Expr} (h : (reduce RedEta A).fst = B) : A →η B := by
+  exact ⟨h ▸ reduce_sound rfl, h ▸ reduce_norm rfl⟩
 
 end Expr

@@ -2,6 +2,7 @@ import Dcc.Ast
 import Dcc.Red
 import Dcc.Types
 import Dcc.Red.Subst
+import Dcc.Red.Eta
 
 inductive DefEqError where
   /-| pi_left  (expected actual : Expr)  : DefEqError A B
@@ -814,7 +815,8 @@ inductive Judge : Expr → Expr → Type where
     → B →ᵦ B'
     → Judge (DCC (Fst B)) (fstc.type A B')
   | sndc    : Judge B τ_B
-    → ArrowSort A n τ_B
+    → RedEtaNorm τ_B τ_B'
+    → ArrowSort A n τ_B'
     → B →ᵦ B'
     → Judge (DCC (Snd B)) (sndc.type A B')
   | mk     : Judge x A
@@ -837,7 +839,8 @@ inductive Judge : Expr → Expr → Type where
   | curr   : Judge A (DCC Sort u)
     → Judge B τ_β
     → A →ᵦ A'
-    → ArrowSort A' v τ_β
+    → RedEtaNorm τ_β τ_β'
+    → ArrowSort A' v τ_β'
     → Judge x τ_x
     → Curr.x.type A' B' C τ_x
     → B →ᵦ B'
@@ -868,7 +871,8 @@ inductive Judge : Expr → Expr → Type where
   | eval   : Judge A (DCC Sort u)
     → Judge B τ_β
     → ArrowSort A' v τ_β
-    → Judge x (Expr.Eval.x.type A' B' C)
+    → Judge x τ_x
+    → RedEtaNorm τ_x (Expr.Eval.x.type A' B' C)
     → A →ᵦ A'
     → B →ᵦ B'
     → Judge (DCC (Eval A B x)) (Expr.Eval.type A' B' C)
@@ -930,8 +934,9 @@ inductive Judge : Expr → Expr → Type where
     → Judge x α
     → (f_β x_α x) →ᵦ ((Π B' C') x')
     → (B' x') →ᵦ A'
-    → Subst (DCC (Subst A' C')) C''
-    → Judge (DCC (f x)) (open Dsl in (DCC ((Π B' C'') x')))
+    → (C' x') →ᵦ C₂
+    → Subst (DCC (Subst A' C₂)) C''
+    → Judge (DCC (f x)) (open Dsl in (DCC ((Π (`𝟙 A') (`𝟙 C'')) ∗)))
   | ind_bot  : Judge motive τ_motive
     → Arrow A τ_motive₂ τ_motive
     → Arrow (DCC 𝟘) (DCC Sort v) τ_motive₂
@@ -1263,10 +1268,10 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
   | DCC (Snd B) =>
     match (infer B) with
     | .ok ⟨τ_β, ht₁⟩ =>
-      match τ_β.read_arrow_sort with
+      match (reduce RedEta τ_β).fst.read_arrow_sort with
       | .ok ⟨_α, _n, harr⟩ =>
-        .ok ⟨_, .sndc ht₁ harr (reduce_reduces rfl)⟩
-      | .error e => .error (.sub B (.sub τ_β e))
+        .ok ⟨_, .sndc ht₁ (eta_reduce_reduces rfl) harr (reduce_reduces rfl)⟩
+      | .error e => .error (.sub B (.sub (reduce RedEta τ_β).fst e))
     | .error ε => .error (.sub B ε)
   | DCC (Subst A x) =>
     match A.infer with
@@ -1285,16 +1290,16 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
     | .ok ⟨DCC Sort _m, ht⟩ =>
       match B.infer with
       | .ok ⟨τ_β, ht_β⟩ =>
-        match τ_β.view_arrow_sort₁ (reduce_all A) with
+        match (reduce RedEta τ_β).fst.view_arrow_sort₁ (reduce_all A) with
         | .ok ⟨_n, h⟩ =>
           match infer x with
           | .ok ⟨τ_x, ht₂⟩ =>
             match τ_x.view_curr_x_type₂ (reduce_all A) (reduce_all B) with
             | .ok ⟨_C, h_x⟩ =>
-              .ok ⟨_, .curr ht ht_β (reduce_reduces rfl) h ht₂ h_x (reduce_reduces rfl)⟩
+              .ok ⟨_, .curr ht ht_β (reduce_reduces rfl) (eta_reduce_reduces rfl) h ht₂ h_x (reduce_reduces rfl)⟩
             | .error e => .error (.sub x (.sub τ_x e))
           | .error e => .error (.sub x e)
-        | _ => .error (.unexpected τ_β B)
+        | .error e => .error (.sub (reduce RedEta τ_β).fst e)
       | .error ε => .error (.sub B ε)
     | .ok ⟨t, _⟩ => .error (.unexpected t A)
     | .error ε => .error (.sub A ε)
@@ -1324,12 +1329,15 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
         match τ_β.view_arrow_sort₁ (reduce_all A) with
         | .ok ⟨_v, h⟩ =>
             match infer x with
-            | .ok ⟨DCC ((Π _A (`_B (Π _C C))) _D), ht₂⟩ =>
-              if heq : (DCC ((Π _A (`_B (Π _C C))) _D)) = (Expr.Eval.x.type (reduce_all A) (reduce_all B) C) then
-                .ok ⟨_, .eval ht ht_β h (heq ▸ ht₂) (reduce_reduces rfl) (reduce_reduces rfl)⟩
-              else .error (.sub x (.unexpected (DCC ((Π _A (`_B C)) _D)) e))
+            | .ok ⟨τ_x, ht₂⟩ =>
+              match heq_τ_x : (reduce RedEta τ_x).fst with
+              | DCC ((Π _A (`_B (Π _C C))) _D) =>
+                if heq : (DCC ((Π _A (`_B (Π _C C))) _D)) = (Expr.Eval.x.type (reduce_all A) (reduce_all B) C) then
+                  .ok ⟨_, .eval ht ht_β h ht₂ (eta_reduce_reduces (heq ▸ heq_τ_x))
+                                (reduce_reduces rfl) (reduce_reduces rfl)⟩
+                else .error (.sub x (.unexpected (DCC ((Π _A (`_B C)) _D)) e))
+              | τ_x₀ => .error (.sub x (.unexpected τ_x₀ τ_x))
             | .error e => .error (.sub x e)
-            | .ok ⟨τ, _⟩ => .error (.sub x (.unexpected τ e))
         | _ => .error (.unexpected τ_β B)
       | .error e => .error (.sub B e)
     | .ok ⟨t, _⟩ => .error (.unexpected t A)
@@ -1385,9 +1393,10 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
         match def_eq? (DCC (f_α x_α)) τ₂' with
         | .ok h =>
           match heq₁ : (reduce_all (DCC (f_β x_α x))), heq₂ : view_pi (reduce_all (DCC (f_β x_α x))) with
-          | _, .some .mk =>
+          | _, .some (.mk (B := B') (C := C') (x := x')) =>
             .ok ⟨_, .app₂ ht₁ h ht₂
                     (reduce_reduces heq₁)
+                    (reduce_reduces rfl)
                     (reduce_reduces rfl)
                     (do_subst _ .mk).2⟩
           | _, .none => .ok ⟨_, .app₁ ht₁ h ht₂ (reduce_reduces rfl)

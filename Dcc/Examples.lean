@@ -269,13 +269,4 @@ def eq_symm (u : Level) : Expr :=
                                  (=' (Id (Sort u))))))))))
 
 #eval Expr.infer' (eq_symm 1)
-
-/-
-Can't chain eval? why?
-
-Not obviously taking 2 arguments.
-
-We could add a rule for Eval, but this is getting ugly.
-
-This is going back to needing η-reduction. Ass.
--/
+#eval Expr.infer' (DCC (#(eq_symm 1) (Sort 0) 𝟙 𝟘))

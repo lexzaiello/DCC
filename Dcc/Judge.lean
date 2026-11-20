@@ -1,6 +1,7 @@
 import Dcc.Ast
 import Dcc.Red
 import Dcc.Types
+import Dcc.Red.Subst
 
 inductive DefEqError where
   /-| pi_left  (expected actual : Expr)  : DefEqError A B
@@ -756,6 +757,20 @@ def Curr'.x.type.is_norm (h : Curr'.x.type A B C τ) (h₁ : IsNorm Red τ) : Is
   | ⟨h₁, h₂⟩ => ⟨fun ⟨_, h⟩ => h₁.is_norm ⟨_, .point 0 (by grind) (.point 0 (by point_arity) h)⟩, fun ⟨_, h⟩ => h₁.is_norm ⟨_, .point 0 (by point_arity) (.point 1 (by point_arity) h)⟩, h₂.is_norm⟩
 
 open Dsl in
+inductive ViewPi : Expr → Type where
+  | mk : ViewPi (DCC ((Π B C) x))
+
+def view_pi (e : Expr) : Option (ViewPi e) :=
+  open Dsl in match e with
+  | (DCC ((Π _B _C) _x)) => .some .mk
+  | _ => .none
+
+@[dcc_judge, aesop safe destruct (rule_sets := [DccReduce]), aesop safe forward (rule_sets := [DccReduce])]
+def ViewPi.complete (h : ViewPi e) : view_pi e = .some h := by
+  cases h
+  simp [view_pi]
+
+open Dsl in
 inductive Judge : Expr → Expr → Type where
   | eq     : Judge A (DCC (Sort u))
     → Judge x τ₁
@@ -809,6 +824,11 @@ inductive Judge : Expr → Expr → Type where
     → #(DCC (B' x)) →ᵦ τ₂
     → Judge y τ₂
     → Judge (DCC (,B x y)) (DCC (Σ A B'))
+  | subst  : Judge A (DCC (Sort u))
+    → Judge x τ_A
+    → A ≡ τ_A
+    → Subst (DCC (Subst A τ_A)) τ'
+    → Judge (DCC (Subst A x)) τ'
   /-
     Λ(β, x)
     β receives (α, x)
@@ -899,11 +919,19 @@ inductive Judge : Expr → Expr → Type where
   | false   : Judge (DCC 𝟘₂) (DCC 𝟚)
   | true    : Judge (DCC 𝟙₂) (DCC 𝟚)
   | bool    : Judge (DCC 𝟚) (DCC Sort 1)
-  | app     : Judge f (open Dsl in (DCC ((Π f_α f_β) x_α)))
+  | app₁    : Judge f (open Dsl in (DCC ((Π f_α f_β) x_α)))
     → (f_α x_α) ≡ α
     → Judge x α
     → (f_β x_α x) →ᵦ τ
+    → (ViewPi τ → False)
     → Judge (DCC (f x)) τ
+  | app₂     : Judge f (open Dsl in (DCC ((Π f_α f_β) x_α)))
+    → (f_α x_α) ≡ α
+    → Judge x α
+    → (f_β x_α x) →ᵦ ((Π B' C') x')
+    → (B' x') →ᵦ A'
+    → Subst (DCC (Subst A' C')) C''
+    → Judge (DCC (f x)) (open Dsl in (DCC ((Π B' C'') x')))
   | ind_bot  : Judge motive τ_motive
     → Arrow A τ_motive₂ τ_motive
     → Arrow (DCC 𝟘) (DCC Sort v) τ_motive₂
@@ -925,6 +953,41 @@ def Pi.C.type.is_norm (h : Pi.C.type B A v τ) : IsNorm Red B ×' IsNorm Red A :
   | semi h₁ h₂ | canon h₁ h₂ => exact ⟨fun ⟨_, h⟩ => h₂.is_norm ⟨_, Red.point 0 (by grind) h⟩, RedNorm.is_norm (by assumption)⟩
   | canon' h₁ h₂ => exact ⟨fun ⟨_, h⟩ => h₂.is_norm ⟨_, Red.point 0 (by grind) (Red.point 0 (by point_arity) h)⟩, RedNorm.is_norm (by assumption)⟩
   | arrow h₁ h₂ h₃ => exact ⟨fun ⟨_, h⟩ => match h with | .point 0 hn h => h₁.is_norm ⟨_, h⟩ | .point 1 hn h => h₂.is_norm ⟨_, h⟩, h₁.is_norm⟩
+
+/-
+A B x : Expr
+m n o d : ℕ
+hlt₁ : (A.subst x).size < ((A.curr B x).size + 1) * (A.curr B x).size
+hlt₂ : d ≤ m
+hlt₃ : ((A.reduce_all.subst x).do_subst ViewSubst.mk).fst.size < (A.reduce_all.subst x).size
+heq₁ : A.size = m + 1
+heq₂ : B.size = n + 1
+heq₃ : x.size = o + 1
+heq₄ : A.reduce_all.size = d + 1
+⊢ (o + 1) * (d + 1 + 1) < (m + 1 + (n + 1) + (o + 1) + 2 + 1) * (m + 1 + (n + 1) + (o + 1) + 2)
+-/
+
+open Dsl in
+theorem decreasing_curr_subst
+  {A B x : Expr}
+  (_hlt₁ : (A.subst x).size < ((A.curr B x).size + 1) * (A.curr B x).size)
+  (hlt₂ : d ≤ m)
+  (_hlt₃ : ((A.reduce_all.subst x).do_subst ViewSubst.mk).fst.size < (A.reduce_all.subst x).size)
+  (heq₁ : A.size = m + 1)
+  (_heq₂ : B.size = n + 1)
+  (_heq₃ : x.size = o + 1)
+  (heq₄ : A.reduce_all.size = d + 1) :
+  (o + 1) * (d + 1 + 1) < (m + 1 + (n + 1) + (o + 1) + 2 + 1) * (m + 1 + (n + 1) + (o + 1) + 2) := by
+  ring_nf
+  if heq : d < m then
+    have hlt₂ : o * d ≤ o * m := by
+      exact Nat.mul_le_mul (by simp) hlt₂
+    omega
+  else
+    have heq : d = m := by grind
+    have hlt₂ : o * d ≤ o * m := by
+      exact Nat.mul_le_mul (by simp) hlt₂
+    omega
 
 def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
   open Dsl in match e with
@@ -1205,6 +1268,18 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
         .ok ⟨_, .sndc ht₁ harr (reduce_reduces rfl)⟩
       | .error e => .error (.sub B (.sub τ_β e))
     | .error ε => .error (.sub B ε)
+  | DCC (Subst A x) =>
+    match A.infer with
+    | .ok ⟨DCC Sort _u, ht₁⟩ =>
+      match x.infer with
+      | .ok ⟨τ_x, ht₂⟩ =>
+        match A.def_eq? τ_x with
+        | .ok h_deq =>
+          .ok ⟨_, .subst ht₁ ht₂ h_deq (do_subst _ .mk).2⟩
+        | .error e => .error (.sub x (.def_eq e))
+      | .error e => .error (.sub x e)
+    | .ok ⟨τ_A, _⟩ => .error (.sub A (.unexpected τ_A A))
+    | .error e => .error (.sub A e)
   | DCC (Λ A B x) =>
     match A.infer with
     | .ok ⟨DCC Sort _m, ht⟩ =>
@@ -1304,12 +1379,21 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
     | .error ε => .error (.mark 1 (.sub B ε))
   | DCC (f x) =>
     match infer f with
-    | .ok ⟨DCC ((Π f_α _f_β) x_α), ht₁⟩ =>
+    | .ok ⟨DCC ((Π f_α f_β) x_α), ht₁⟩ =>
       match infer x with
       | .ok ⟨τ₂', ht₂⟩ =>
         match def_eq? (DCC (f_α x_α)) τ₂' with
         | .ok h =>
-           .ok ⟨_, .app ht₁ h ht₂ (reduce_reduces rfl)⟩
+          match heq₁ : (reduce_all (DCC (f_β x_α x))), heq₂ : view_pi (reduce_all (DCC (f_β x_α x))) with
+          | _, .some .mk =>
+            .ok ⟨_, .app₂ ht₁ h ht₂
+                    (reduce_reduces heq₁)
+                    (reduce_reduces rfl)
+                    (do_subst _ .mk).2⟩
+          | _, .none => .ok ⟨_, .app₁ ht₁ h ht₂ (reduce_reduces rfl)
+                             (fun heq => by
+                               have h := heq.complete
+                               grind)⟩
         | .error e => .error (.sub (DCC (f_α x_α)) (.def_eq e))
       | .error ε => .error (.sub x ε)
     | .ok ⟨t, _⟩ => .error (.unexpected t f)

@@ -3,6 +3,7 @@ import Dcc.Ast
 import Dcc.Ast.Points
 import Mathlib.Tactic.FinCases
 import Mathlib.Data.Fintype.Basic
+import Mathlib.Tactic.IntervalCases
 
 open Dsl
 
@@ -20,8 +21,55 @@ A measure of term size which decreases under the affine and eta reduction rules 
 namespace Expr
 
 @[aesop norm (rule_sets := [DccSize]), dcc_size, grind]
+def literal_size (e : Expr) : ℕ :=
+  match e with
+  | DCC (Subst A x) => A.literal_size + x.literal_size
+  | DCC (Subst A B x) => A.literal_size + B.literal_size + x.literal_size
+  | DCC ∗ => 1
+  | DCC 𝟙 => 1
+  | DCC 𝟘 => 1
+  | DCC (= A x y) => (A.literal_size + x.literal_size + y.literal_size)
+  | DCC (? m) => m.literal_size.succ
+  | DCC 𝟙₂ => 1
+  | DCC 𝟘₂ => 1
+  | DCC 𝟚 => 1
+  | DCC (𝟚.Rec motive x y) => motive.literal_size + x.literal_size + y.literal_size
+  | DCC (𝟘.Rec motive) => motive.literal_size
+  | DCC (Eql α)  => α.literal_size
+  | DCC (=' α)  => α.literal_size
+  | DCC (refl α) => α.literal_size
+  | DCC Sort _m => 1
+  | DCC (Σ α β) => α.literal_size + β.literal_size
+  | DCC (Σ' α β) => α.literal_size + β.literal_size
+  | DCC (`β x) => β.literal_size + x.literal_size
+  | DCC (,β x y) => β.literal_size + x.literal_size + y.literal_size
+  | DCC (Id α)      => α.literal_size
+  | DCC (Fst β)    => β.literal_size
+  | DCC (Snd β)    => β.literal_size
+  | DCC (Swap B C)    => B.literal_size + C.literal_size
+  | DCC (Π α β) => α.literal_size + β.literal_size
+  | DCC (∘ f g)  => f.literal_size + g.literal_size
+  | DCC (⟨,⟩β a b)   => β.literal_size + a.literal_size + a.literal_size + b.literal_size
+  | DCC (!Λ α β x) => α.literal_size + β.literal_size + x.literal_size
+  | DCC (Λ α β x) => α.literal_size + β.literal_size + x.literal_size
+  | DCC (Eval α β x) => α.literal_size + β.literal_size + x.literal_size
+  | DCC (!x)   => x.literal_size
+  | DCC (*x)   => x.literal_size
+  | DCC (&x)   => x.literal_size
+  | DCC (!<> x)   => x.literal_size
+  | DCC ($<> x)   => x.literal_size
+  | DCC (f x) => f.literal_size + x.literal_size
+  | .hole _ => 1
+
+@[grind ., grind! .]
+theorem literal_size_pos : 0 < literal_size e := by
+  induction e <;> grind
+
+@[aesop norm (rule_sets := [DccSize]), dcc_size, grind]
 def size (e : Expr) : ℕ :=
   match e with
+  | DCC (Subst A x) => x.size * A.size.succ
+  | DCC (Subst A B x) => A.size + B.size + x.size + 2
   | DCC ∗ => 1
   | DCC 𝟙 => 1
   | DCC 𝟘 => 1

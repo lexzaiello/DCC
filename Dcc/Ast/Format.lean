@@ -18,6 +18,8 @@ def toFormat (e : Expr) (pretty : Bool := False) : Std.Format :=
   | DCC 𝟙₂ => "𝟙₂"
   | DCC 𝟘₂ => "𝟘₂"
   | DCC 𝟚 => "𝟚"
+  | DCC (Subst A x) => comb "Subst" [A.toFormat pretty, x.toFormat pretty]
+  | DCC (Subst A B x) => comb "Subst" [A.toFormat pretty, B.toFormat pretty, x.toFormat pretty]
   | DCC (𝟚.Rec motive x y) => comb "𝟚.Rec" [motive.toFormat pretty, x.toFormat pretty, y.toFormat pretty]
   | DCC (𝟘.Rec motive) => comb "𝟘.Rec" [motive.toFormat pretty]
   | DCC (? m) => comb "?" [m.toFormat pretty]

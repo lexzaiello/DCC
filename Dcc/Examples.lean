@@ -240,3 +240,42 @@ Messages here:
 223:0:
 (DCC ∗)
 -/
+
+def eq_symm₀ (A x y : Expr) : Expr :=
+  (DCC ((Λ 𝟙
+           (`𝟙 (= A x y))
+           (Snd (`𝟙 (= A x y)))) ∗))
+
+#eval Expr.infer' (eq_symm₀ (DCC (Sort 0)) (DCC 𝟙) (DCC 𝟘))
+
+open Dsl in
+def eq_symm (u : Level) : Expr :=
+  (DCC (Λ (Sort u)
+          (Id (Sort u))
+          (Λ (Σ (Sort u) (Id (Sort u)))
+             (Fst (Id (Sort u)))
+             (Λ (Σ (Σ (Sort u) (Id (Sort u)))
+                   (Fst (Id (Sort u))))
+                -- Forms = A x y from context
+                (Eval (Σ (Sort u) (Id (Sort u)))
+                      (Fst (Id (Sort u)))
+                      (Eval (Sort u)
+                            (Id (Sort u))
+                            (=' (Id (Sort u)))))
+                (Snd (Eval (Σ (Sort u) (Id (Sort u)))
+                           (Fst (Id (Sort u)))
+                           (Eval (Sort u)
+                                 (Id (Sort u))
+                                 (=' (Id (Sort u))))))))))
+
+#eval Expr.infer' (eq_symm 1)
+
+/-
+Can't chain eval? why?
+
+Not obviously taking 2 arguments.
+
+We could add a rule for Eval, but this is getting ugly.
+
+This is going back to needing η-reduction. Ass.
+-/

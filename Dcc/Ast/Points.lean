@@ -13,6 +13,8 @@ namespace Expr
 @[inline, grind, dcc_size]
 def point_arity (e : Expr) : ℕ :=
   open Dsl in match e with
+  | DCC? (Subst _A _x) => 0
+  | DCC? (Subst _A _B _x) => 3
   | DCC? (? _x) => 1
   | DCC? (𝟘.Rec _motive) => 1
   | DCC? (𝟚.Rec _motive _x _y) => 3
@@ -52,6 +54,8 @@ def point_arity (e : Expr) : ℕ :=
 @[aesop norm (rule_sets := [DccForceReduce]), grind, dcc_rel]
 def points (e : Expr) : Vector Expr (point_arity e) :=
   match e with
+  | DCC? (Subst A x) => ⟨#[], by grind⟩
+  | DCC? (Subst A B x) => ⟨#[A, B, x], by grind⟩
   | DCC? (𝟘.Rec motive) => ⟨#[motive], by grind⟩
   | DCC? (𝟚.Rec motive x y) => ⟨#[motive, x, y], by grind⟩
   | DCC[.] ∗ => ⟨#[], by grind⟩
@@ -88,6 +92,12 @@ def points (e : Expr) : Vector Expr (point_arity e) :=
 @[aesop norm (rule_sets := [DccForceReduce]), grind, dcc_reduce]
 def set_points (e : Expr) (points' : Vector Expr (point_arity e)) : Expr :=
   match e with
+  | DCC? (Subst A x) =>
+    have heq : point_arity (DCC? (Subst A x)) = 0 := by grind
+    .subst A x
+  | DCC? (Subst A B x) =>
+    have heq : point_arity (DCC? (Subst A B x)) = 3 := by grind
+    .subst₂ points'[0] points'[1] points'[2]
   | DCC? (𝟘.Rec motive) =>
     have heq : point_arity (DCC? (𝟘.Rec motive)) = 1 := by grind
     .ind_bot points'[0]
@@ -274,6 +284,8 @@ theorem set_same_point_comp {e x y : Expr} {p : Fin (point_arity e)} : set_point
 @[grind, dcc_size, aesop safe norm (rule_sets := [DccSize])]
 def max_hole (e : Expr) : ℕ :=
   match e with
+  | DCC? (Subst A x) => 0
+  | DCC? (Subst A B x) => max A.max_hole (max B.max_hole x.max_hole)
   | DCC? (𝟚.Rec motive x y) => max motive.max_hole (max x.max_hole y.max_hole)
   | DCC? (𝟘.Rec motive) => motive.max_hole
   | DCC? (? m) => m.max_hole
@@ -311,6 +323,8 @@ def max_hole (e : Expr) : ℕ :=
 @[grind, dcc_size, aesop safe norm (rule_sets := [DccSize])]
 def min_hole (e : Expr) : ℕ :=
   match e with
+  | DCC? (Subst A x) => 0
+  | DCC? (Subst A B x) => min A.min_hole (min B.min_hole x.min_hole)
   | DCC? (𝟚.Rec motive x y) => min motive.min_hole (min x.min_hole y.min_hole)
   | DCC? (𝟘.Rec motive) => motive.min_hole
   | DCC? (? m) => m.min_hole

@@ -40,6 +40,8 @@ inductive Expr where
   | sigma       : Expr  → Expr → Expr
   | sigma'      : Expr  → Expr → Expr
   | app         : Expr  → Expr → Expr
-  | hole        : ℕ              → Expr
+  | hole        : ℕ            → Expr
   | hole_ty     : Expr  → Expr
+  | subst₂      : Expr  → Expr  → Expr → Expr
+  | subst       : Expr  → Expr  → Expr
 deriving BEq, DecidableEq, Inhabited

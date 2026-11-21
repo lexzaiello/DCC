@@ -265,10 +265,6 @@ open Dsl in
   DCC ((Π (`𝟙 (Σ α β)) (`𝟙 (Eval α β γ))) ∗)
 
 open Dsl in
-@[dcc_judge] abbrev Eval.x.type (A' B' C : Expr) : Expr :=
-  DCC ((Π (`𝟙 A') (`𝟙 (Π B' C))) ∗)
-
-open Dsl in
 @[dcc_judge] abbrev Pair.f.type (A B : Expr) : Expr :=
   DCC ((Π (`𝟙 A) (`𝟙 B)) ∗)
 

@@ -2,12 +2,14 @@ import Dcc.Ast
 import Dcc.Red.Size
 import Dcc.Ast.Points
 import Dcc.Red.RelationProp
+import Mathlib.Tactic
 
 namespace Expr
 
 open Dsl
 
 inductive RedEta : Expr → Expr → Prop
+  | comp_pi   : RedEta (DCC (∘ (Π B C) x)) (DCC (Π (∘ B x) (∘ C x)))
   | idl       : RedEta (DCC (∘ (Id A) x)) x
   | eval_curr : RedEta (DCC (Eval A B (Λ A₂ B₂ x))) x
   | point     : (n : ℕ)
@@ -20,6 +22,10 @@ inductive RedEta : Expr → Expr → Prop
 theorem RedEta.decreasing (h : RedEta A B) : B.size < A.size := by
   induction h
   any_goals (grind)
+  case comp_pi =>
+    simp [size]
+    ring_nf
+    grind
   case point =>
     expose_names
     have h := point_size_lt' (n := n) (h := h)
@@ -30,6 +36,7 @@ theorem RedEta.decreasing (h : RedEta A B) : B.size < A.size := by
 @[dcc_force_reduce, dcc_force_aff, aesop unsafe norm (rule_sets := [DccForceReduce])]
 def step_eta_head? (e : Expr) : Option ((e' : Expr) × (PULift.{1, 0} (RedEta e e'))) :=
   match e with
+  | (DCC (∘ (Π B C) x))
   | DCC (∘ (Id A) x)
   | DCC (Eval A B (Λ A₂ B₂ x)) => .some ⟨_, ⟨by constructor⟩⟩
   | _ => .none
@@ -186,6 +193,41 @@ theorem RedEta.conf_point (h₁ : RedEta ((points e).get ⟨n, hn⟩) p') (h₂ 
     any_goals (grind only [points, point_arity])
     case comp x y =>
       cases x
+      case pi =>
+        match n with
+        | 0 =>
+          match h₂ with
+          | .comp_pi =>
+            match h₁ with
+            | .point 0 hn hr =>
+              exact ⟨_, .single (by constructor), .single (.point 0 (by grind) (.point 0 (by point_arity) hr))⟩
+            | .point 1 hn hr =>
+              exact ⟨_, .single (by constructor), .single (.point 1 (by grind) (.point 0 (by point_arity) hr))⟩
+          | .point 0 hn hr =>
+            have ⟨_, h₁, h₂⟩ := h hr
+            refine ⟨_, eta_mk_point' h₁ (n := 0) (hn := ?_) (heq := ?_), eta_mk_point' h₂ (n := 0) (hn := ?_) (heq := ?_)⟩
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+          | .point 1 hn hr =>
+            simp [points, set_points]
+            exact ⟨_, .single (.point 1 (by simp [point_arity]) hr), .single (.point 0 (by simp [point_arity]) h₁)⟩
+        | 1 =>
+          match h₂ with
+          | .comp_pi =>
+            exact ⟨_, .single (by constructor), .trans (.single (.point 0 (by grind) (.point 1 (by point_arity) h₁)))
+                                                       (.single (.point 1 (by grind) (.point 1 (by point_arity) h₁)))⟩
+          | .point 1 hn hr =>
+            have ⟨_, h₁, h₂⟩ := h hr
+            refine ⟨_, eta_mk_point' h₁ (n := 1) (hn := ?_) (heq := ?_), eta_mk_point' h₂ (n := 1) (hn := ?_) (heq := ?_)⟩
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+            · simp [point_arity, set_points]
+            · simp [set_points, points]; rfl
+          | .point 0 hn hr =>
+            simp [points, set_points]
+            exact ⟨_, .single (.point 0 (by simp [point_arity]) hr), .single (.point 1 (by simp [point_arity]) h₁)⟩
       case id A =>
         match n with
         | 0 =>
@@ -433,6 +475,16 @@ theorem RedEta.conf_point (h₁ : RedEta ((points e).get ⟨n, hn⟩) p') (h₂ 
 theorem RedEta.conf (h₁ : RedEta A B) (h₂ : RedEta A C) : ∃ D, Relation.ReflTransGen RedEta B D ∧ Relation.ReflTransGen RedEta C D := by
   induction h₁ generalizing C
   · match h₂ with
+    | .comp_pi => exact ⟨_, .refl, .refl⟩
+    | (.point 0 hn (.point 0 hn' hr)) =>
+      exact ⟨_, .single (.point 0 (by grind) (.point 0 (by point_arity) hr)), .single (by constructor)⟩
+    | (.point 0 hn (.point 1 hn' hr)) =>
+      exact ⟨_, .single (.point 1 (by grind) (.point 0 (by point_arity) hr)), .single (by constructor)⟩
+    | (.point 1 hn hr) =>
+      exact ⟨_, .trans (.single (.point 0 (by grind) (.point 1 (by point_arity) hr)))
+                       (.single (.point 1 (by grind) (.point 1 (by point_arity) hr))),
+                .single (by constructor)⟩
+  · match h₂ with
     | .idl => exact ⟨_, .refl, .refl⟩
     | .point 0 hn (.point 0 hn₂ hr) =>
       exact ⟨_, .refl, .single (by constructor)⟩
@@ -512,7 +564,7 @@ theorem RedEta.semi_complete {A B : Expr} (hr : A.RedEta B) : ∃ B', ∃ (h : A
           exact ⟨_, .point 0 (by assumption) hr', by simp [heq']⟩
     case h_3 =>
       cases hr
-      case idl => simp [step_eta_head?] at heq_none
+      case idl | comp_pi => simp [step_eta_head?] at heq_none
       any_goals (grind)
       case point hn hr =>
         expose_names

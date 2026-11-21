@@ -109,6 +109,7 @@ def step? (e : Expr) : Option ((e' : Expr) × (PULift.{1, 0} (Red e e'))) :=
 termination_by (e.size, sizeOf e)
 decreasing_by
   any_goals (grind)
+  
 
 @[dcc_force_reduce, dcc_force_aff, aesop unsafe norm (rule_sets := [DccForceReduce])]
 def step?' (e : Expr) : Option ((e' : Expr) × (Red' e e')) :=

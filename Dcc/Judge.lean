@@ -173,21 +173,89 @@ inductive Arrow : Expr → Expr → Expr → Type
   | simple : A →ᵦ A' → B →ᵦ B' → Arrow A' B' (DCC (→ A B))
 deriving Repr
 
+inductive Hole : (level : ℕ) → Expr → Expr → Type
+  | mk    : (View.And (View.Not ViewBang) (View.Not ViewSigma) A)
+    → Hole lv A (open Dsl in (DCC (hole lv)))
+  | sigma : Hole lv A x
+    → (B x) →ᵦ τ_snd
+    → Hole x.max_hole.succ τ_snd y
+    → Hole lv (open Dsl in (DCC (Σ A B))) (DCC (,x x y))
+  | bang  : Hole lv A x → Hole lv (open Dsl in (DCC (! A))) (open Dsl in (DCC (& x)))
+deriving Repr
+
+theorem Hole.size_zero (h : Hole lv A x) : size x = 0 := by
+  induction h <;> grind
+
+def mk_hole (lv : ℕ) (A : Expr) : Σ (x : Expr), Hole lv A x :=
+  match View.view' ViewSigma A, View.view' ViewBang A with
+  | .inl .mk, _ =>
+    ⟨_, .sigma (mk_hole _ _).2 (reduce_reduces rfl) (mk_hole _ _).2⟩
+  | _, .inl .mk => ⟨_, .bang (mk_hole _ _).2⟩
+  | .inr h₁, .inr h₂ => ⟨_, .mk ⟨h₂, h₁⟩⟩
+termination_by (A.size, sizeOf A)
+decreasing_by
+  any_goals (grind)
+  · expose_names
+    have heq := (x ⟨lv, a⟩ (_root_.id (mk_hole._proof_1 a a_1))).2.size_zero
+    have hlt : (a_1.app (x ⟨lv, a⟩ (_root_.id (mk_hole._proof_1 a a_1))).1).reduce_all.size ≤ (a_1.app (x ⟨lv, a⟩ (_root_.id (mk_hole._proof_1 a a_1))).1).size := decreasing? Red (reduce_sound rfl)
+    grind
+
+@[dcc_reduce, aesop safe destruct (rule_sets := [DccReduce])]
+def Hole.complete (h : Hole lv A x) : mk_hole lv A = ⟨x, h⟩ := by
+  induction h
+  case mk h =>
+    have heq₁ := View.complete'' _ h.1
+    have heq₂ := View.complete'' _ h.2
+    simp [mk_hole, heq₁, heq₂]
+  case sigma =>
+    expose_names
+    have heq₁ := View.complete' _ (ViewSigma.mk (A := A_1) (B := B))
+    have heq₂ : τ_snd = (reduce_all (B.app x_1)) := by
+      simp [reduce_all]
+      exact a_1.complete_fst.symm
+    cases heq₂
+    simp only [mk_hole, heq₁]
+    congr!
+    any_goals (simp [a_ih])
+    any_goals (
+      try (rw [a_ih])
+      try (rw [a_ih_1])
+      try (simp [a_ih_1]))
+    · simp [reduce_reduces]
+      congr!
+  case bang ih =>
+    expose_names
+    have heq₁ := View.complete' _ (ViewBang.mk (A := A_1))
+    have hneq₂ := View.complete'' (e := A_1.bang) ViewSigma ⟨fun h => nomatch h⟩
+    simp [mk_hole, heq₁, hneq₂, ih]
+    grind
+
+def Hole.complete_fst (h : Hole lv A x) : (mk_hole lv A).fst = x := by
+  simp [h.complete]
+
+def Hole.complete_snd (h : Hole lv A x) : (mk_hole lv A).snd ≍ h := by
+  have heq := h.complete
+  rw [heq]
+
+/-
+This hole mechanism does not work. Holes should either be accurately generated,
+or just use η-reduction.
+-/
 open Dsl in
 inductive ArrowSort : Expr → Level → Expr → Type
-  | mk : (B xA) →ᵦ A' → (C xA (hole (C.max_hole))) →ᵦ (Sort v) → ArrowSort A' v (DCC ((Π B C) xA))
+  | mk : (B xA) →ᵦ A' → Hole C.max_hole.succ A' x_hole → (C xA x_hole) →ᵦ (Sort v) → ArrowSort A' v (DCC ((Π B C) xA))
 deriving Repr
 
 def ArrowSort.is_norm (h : ArrowSort A u τ) : IsNorm Red A :=
   match h with
-  | ⟨h₁, h₂⟩ => h₁.is_norm
+  | ⟨h₁, _h₂, _h₃⟩ => h₁.is_norm
 
 def read_arrow_sort (τ : Expr) : Except (TypeError τ) (Σ (A : Expr) (v : Level), ArrowSort A v τ) :=
   open Dsl in match τ with
   | (DCC ((Π _B C) x)) =>
-    match heq₁ : (reduce_all (DCC (C x (hole C.max_hole)))) with
+    match heq₁ : (reduce_all (DCC (C x #((mk_hole _ _).1)))) with
     | DCC Sort _v =>
-      .ok ⟨_, _, (reduce_reduces rfl), (reduce_reduces heq₁)⟩
+      .ok ⟨_, _, (reduce_reduces rfl), (mk_hole _ _).2, (reduce_reduces heq₁)⟩
     | τ₀ => .error (.unexpected τ₀ τ)
   | τ => .error (.unexpected τ τ)
 
@@ -203,17 +271,23 @@ def view_arrow_sort₁ (τ A : Expr) : Except (TypeError τ) (Σ (v : Level), Ar
 @[dcc_judge, aesop safe destruct (rule_sets := [DccReduce])]
 def ArrowSort.read_complete (h : ArrowSort A v τ) : read_arrow_sort τ = .ok ⟨A, v, h⟩ := by
   cases h with
-  | mk hrt₁ hrt₂ =>
+  | mk hrt₁ hrt₂ hrt₃ =>
     have h₁ := hrt₁.complete_fst
-    have h₂ := hrt₂.complete_fst
+    have h₂ := hrt₂.complete
+    have h₃ := hrt₃.complete_fst
     simp [read_arrow_sort, reduce_all]
     split
     case h_1 heq' =>
-      cases heq'.symm.trans h₂
+      rw [h₁, h₂] at heq'
+      cases heq'.symm.trans h₃
       cases h₁
-      simp [reduce_reduces]
+      simp [reduce_reduces, h₂, hrt₂.complete_snd]
+      · cases hrt₃
+        grind
     case h_2 hn =>
-      exact (hn _ (by assumption)).elim
+      exact (hn _ (by
+        rw [h₁, h₂]
+        assumption)).elim
 
 @[dcc_judge, aesop safe destruct (rule_sets := [DccReduce])]
 def ArrowSort.view_complete (h : ArrowSort A v τ) : view_arrow_sort₁ τ A = .ok ⟨v, h⟩ := by
@@ -626,6 +700,61 @@ open Dsl in
 abbrev comp.g.type := Arrow
 
 open Dsl in
+inductive Eval.x.type : Expr → Expr → Expr → Expr → Type where
+  | mk : (B xA) →ᵦ A'
+    → Hole C.max_hole.succ A' xC
+    → (C xA xC) →ᵦ ((Π B₂ C') x₂)
+    → (B₂ x₂) ≡ (B' xC)
+    → Eval.x.type A' B' C' (DCC ((Π B C) xA))
+deriving Repr
+
+def read_eval_x_type (τ A B : Expr) : Except (TypeError τ) (Σ (C : Expr), Eval.x.type A B C τ) :=
+  open Dsl in match τ with
+  | (DCC ((Π B' C) xA)) =>
+    if heq₁ : reduce_all (DCC (B' xA)) = A then
+      match heq : reduce_all (DCC (C xA #((mk_hole C.max_hole.succ (reduce_all (DCC (B' xA)))).1))) with
+      | DCC ((Π B₂ _C₂) x₂) =>
+        match (DCC (B₂ x₂)).def_eq? (DCC (B #((mk_hole C.max_hole.succ (reduce_all (DCC (B' xA)))).1))) with
+        | .ok h₃ =>
+          .ok ⟨_, reduce_reduces heq₁, (mk_hole _ _).2, reduce_reduces (heq₁ ▸ heq), (heq₁ ▸ h₃)⟩
+        | .error e => .error (.sub C (.def_eq e))
+      | C' => .error (.unexpected τ C')
+    else .error (.mismatch A (reduce_all (DCC (B xA))) C)
+  | τ => .error (.unexpected τ τ)
+
+@[dcc_judge, aesop safe destruct (rule_sets := [DccReduce]), aesop safe forward (rule_sets := [DccReduce])]
+def Eval.x.type.complete (h : Eval.x.type A B C τ) : read_eval_x_type τ A B = .ok ⟨C, h⟩ := by
+  cases h with
+  | mk h₁ h₂ h₃ h₄ =>
+    have heq₁ := h₁.complete
+    have heq₂ := h₂.complete
+    have heq₃ := h₃.complete
+    have heq₄ := h₄.complete
+    simp [read_eval_x_type, heq₁, reduce_all]
+    split
+    case h_1 heq' =>
+      rw [heq₁, heq₂] at heq'
+      cases heq'.symm.trans heq₃
+      split
+      case h_1 h' heq' =>
+        simp [reduce_reduces]
+        · constructor
+          · rw [heq₂]
+          · constructor
+            · rw [heq₂]
+            · constructor
+              · cases h₃
+                congr!
+                · simp [heq₂]
+              · grind
+      case h_2 => grind
+    case h_2 hn =>
+      cases heq₁
+      exact (hn _ _ _ (by
+        rw [heq₂]
+        exact heq₃)).elim
+
+open Dsl in
 inductive Curr.x.type : Expr → Expr → Expr → Expr → Type where
   | mk : (B xA) →ᵦ (Σ A' B') → (C xA) →ᵦ C' → Curr.x.type A' B' C' (DCC ((Π B C) xA))
 deriving Repr
@@ -758,20 +887,6 @@ def Curr'.x.type.is_norm (h : Curr'.x.type A B C τ) (h₁ : IsNorm Red τ) : Is
   | ⟨h₁, h₂⟩ => ⟨fun ⟨_, h⟩ => h₁.is_norm ⟨_, .point 0 (by grind) (.point 0 (by point_arity) h)⟩, fun ⟨_, h⟩ => h₁.is_norm ⟨_, .point 0 (by point_arity) (.point 1 (by point_arity) h)⟩, h₂.is_norm⟩
 
 open Dsl in
-inductive ViewPi : Expr → Type where
-  | mk : ViewPi (DCC ((Π B C) x))
-
-def view_pi (e : Expr) : Option (ViewPi e) :=
-  open Dsl in match e with
-  | (DCC ((Π _B _C) _x)) => .some .mk
-  | _ => .none
-
-@[dcc_judge, aesop safe destruct (rule_sets := [DccReduce]), aesop safe forward (rule_sets := [DccReduce])]
-def ViewPi.complete (h : ViewPi e) : view_pi e = .some h := by
-  cases h
-  simp [view_pi]
-
-open Dsl in
 inductive Judge : Expr → Expr → Type where
   | eq     : Judge A (DCC (Sort u))
     → Judge x τ₁
@@ -806,12 +921,13 @@ inductive Judge : Expr → Expr → Type where
     → Sigma'.C.type A B' s τ_C
     → Judge (DCC (Σ' B C)) (DCC (→ (! A) (Sort (max v s))))
   | sigma  : Judge A (DCC (Sort u))
-    → Judge B (DCC ((Π fB fC) xA))
-    → A ≡ (fB xA)
-    → (fC xA (#(.hole (DCC ((Π fB fC) xA)).max_hole.succ))) →ᵦ (Sort v)
+    → Judge B τ_B
+    → A →ᵦ A'
+    → ArrowSort A' v τ_B
     → Judge (DCC (Σ A B)) (DCC (Sort (max u v)))
   | fstc   : Judge B τ_B
-    → ArrowSort A n τ_B
+    → RedEtaNorm τ_B τ_B'
+    → ArrowSort A n τ_B'
     → B →ᵦ B'
     → Judge (DCC (Fst B)) (fstc.type A B')
   | sndc    : Judge B τ_B
@@ -872,7 +988,8 @@ inductive Judge : Expr → Expr → Type where
     → Judge B τ_β
     → ArrowSort A' v τ_β
     → Judge x τ_x
-    → RedEtaNorm τ_x (Expr.Eval.x.type A' B' C)
+    → RedEtaNorm τ_x τ_x'
+    → (Expr.Eval.x.type A' B' C τ_x')
     → A →ᵦ A'
     → B →ᵦ B'
     → Judge (DCC (Eval A B x)) (Expr.Eval.type A' B' C)
@@ -927,7 +1044,7 @@ inductive Judge : Expr → Expr → Type where
     → (f_α x_α) ≡ α
     → Judge x α
     → (f_β x_α x) →ᵦ τ
-    → (ViewPi τ → False)
+    → (View.Not ViewPi τ)
     → Judge (DCC (f x)) τ
   | app₂     : Judge f (open Dsl in (DCC ((Π f_α f_β) x_α)))
     → (f_α x_α) ≡ α
@@ -1206,22 +1323,11 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
     match A.infer with
     | .ok ⟨DCC Sort _u, h₁⟩ =>
       match B.infer with
-      | .ok ⟨DCC ((Π fB fC) xA), h₂⟩ =>
-        match def_eq? A (DCC (fB xA)) with
-        | .ok h₃ =>
-          match heq : reduce_all (DCC (fC xA (#(.hole (DCC ((Π fB fC) xA)).max_hole.succ)))) with
-          | DCC Sort _s =>
-            .ok ⟨_, .sigma h₁ h₂ h₃ (reduce_reduces heq)⟩
-          | τ_u => .error (.sub B (.unexpected B τ_u))
-        | .error e => .error (.sub B (.def_eq e))
-        /-match τ_B.read_arrow with
-        | .ok ⟨A', DCC Sort v, h_arr⟩ =>
-          if heq : A' = reduce_all A then
-            .ok ⟨_, .sigma h₁ h₂ h_arr (reduce_reduces (by grind))⟩
-          else .error (.unexpected A' τ_B)
-        | .ok ⟨_, u_τ_B, _⟩ => .error (.unexpected u_τ_B τ_B)
-        | .error e => .error (.sub B (.sub τ_B e))-/
-      | .ok ⟨τ_B, _⟩ => .error (.sub B (.unexpected B τ_B))
+      | .ok ⟨τ_B, h₂⟩ =>
+        match τ_B.view_arrow_sort₁ (reduce_all A) with
+        | .ok ⟨_, h₃⟩ =>
+          .ok ⟨_, .sigma h₁ h₂ (reduce_reduces rfl) h₃⟩
+        | .error e => .error (.sub B (.sub τ_B e))
       | .error e => .error (.sub B e)
     | .ok ⟨τ_A, _⟩ => .error (.unexpected τ_A A)
     | .error e => .error (.sub A e)
@@ -1260,9 +1366,9 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
   | DCC (Fst B) =>
     match (infer B) with
     | .ok ⟨τ_β, ht₁⟩ =>
-      match τ_β.read_arrow_sort with
+      match (reduce RedEta τ_β).fst.read_arrow_sort with
       | .ok ⟨_α, _n, harr⟩ =>
-        .ok ⟨_, .fstc ht₁ harr (reduce_reduces rfl)⟩
+        .ok ⟨_, .fstc ht₁ (eta_reduce_reduces rfl) harr (reduce_reduces rfl)⟩
       | _ => .error (.unexpected τ_β B)
     | .error ε => .error (.sub B ε)
   | DCC (Snd B) =>
@@ -1330,13 +1436,10 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
         | .ok ⟨_v, h⟩ =>
             match infer x with
             | .ok ⟨τ_x, ht₂⟩ =>
-              match heq_τ_x : (reduce RedEta τ_x).fst with
-              | DCC ((Π _A (`_B (Π _C C))) _D) =>
-                if heq : (DCC ((Π _A (`_B (Π _C C))) _D)) = (Expr.Eval.x.type (reduce_all A) (reduce_all B) C) then
-                  .ok ⟨_, .eval ht ht_β h ht₂ (eta_reduce_reduces (heq ▸ heq_τ_x))
-                                (reduce_reduces rfl) (reduce_reduces rfl)⟩
-                else .error (.sub x (.unexpected (DCC ((Π _A (`_B C)) _D)) e))
-              | τ_x₀ => .error (.sub x (.unexpected τ_x₀ τ_x))
+              match (reduce RedEta τ_x).fst.read_eval_x_type (reduce_all A) (reduce_all B) with
+              | .ok ⟨_C, h₃⟩ =>
+                .ok ⟨_, .eval ht ht_β h ht₂ (eta_reduce_reduces rfl) h₃ (reduce_reduces rfl) (reduce_reduces rfl)⟩
+              | .error e => .error (.sub x (.sub (reduce RedEta τ_x).fst e))
             | .error e => .error (.sub x e)
         | _ => .error (.unexpected τ_β B)
       | .error e => .error (.sub B e)
@@ -1392,17 +1495,14 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
       | .ok ⟨τ₂', ht₂⟩ =>
         match def_eq? (DCC (f_α x_α)) τ₂' with
         | .ok h =>
-          match heq₁ : (reduce_all (DCC (f_β x_α x))), heq₂ : view_pi (reduce_all (DCC (f_β x_α x))) with
-          | _, .some (.mk (B := B') (C := C') (x := x')) =>
+          match heq₁ : (reduce_all (DCC (f_β x_α x))), View.view' ViewPi (reduce_all (DCC (f_β x_α x))) with
+          | _, .inl (.mk (B := B') (C := C') (x := x')) =>
             .ok ⟨_, .app₂ ht₁ h ht₂
                     (reduce_reduces heq₁)
                     (reduce_reduces rfl)
                     (reduce_reduces rfl)
                     (do_subst _ .mk).2⟩
-          | _, .none => .ok ⟨_, .app₁ ht₁ h ht₂ (reduce_reduces rfl)
-                             (fun heq => by
-                               have h := heq.complete
-                               grind)⟩
+          | _, .inr hn => .ok ⟨_, .app₁ ht₁ h ht₂ (reduce_reduces rfl) (heq₁ ▸ hn)⟩
         | .error e => .error (.sub (DCC (f_α x_α)) (.def_eq e))
       | .error ε => .error (.sub x ε)
     | .ok ⟨t, _⟩ => .error (.unexpected t f)

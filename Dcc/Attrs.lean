@@ -522,3 +522,17 @@ def Flag.has_wild_card (flag : Flag) : Bool :=
   |> (Option.getD · Bool.false)
 
 end GenAst
+
+/-
+Derives R.complete (h : r a b c ...) : 
+-/
+
+syntax "derive_complete" "[" Lean.Parser.Tactic.elimTarget,* "]" "at" Lean.Parser.Tactic.simpLemma ("by" "induction")? : tactic
+
+macro_rules
+  | `(tactic| derive_complete [$h:elimTarget] at $def_name:simpLemma) =>
+    `(tactic| (cases $h
+               any_goals (simp [$def_name])))
+  | `(tactic| derive_complete [$h:elimTarget] at $def_name:simpLemma by induction) =>
+    `(tactic| (induction $h
+               any_goals (simp [$def_name])))

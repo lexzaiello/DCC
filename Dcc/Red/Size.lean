@@ -23,6 +23,7 @@ namespace Expr
 @[aesop norm (rule_sets := [DccSize]), dcc_size, grind]
 def literal_size (e : Expr) : ℕ :=
   match e with
+  | DCC (: A x) => A.literal_size + x.literal_size
   | DCC (Subst A x) => A.literal_size + x.literal_size
   | DCC (Subst A B x) => A.literal_size + B.literal_size + x.literal_size
   | DCC ∗ => 1
@@ -68,6 +69,7 @@ theorem literal_size_pos : 0 < literal_size e := by
 @[aesop norm (rule_sets := [DccSize]), dcc_size, grind]
 def size (e : Expr) : ℕ :=
   match e with
+  | DCC (: _A x) => x.size + 1
   | DCC (Subst A x) => x.size * A.size.succ
   | DCC (Subst A B x) => A.size + B.size + x.size + 2
   | DCC ∗ => 1
@@ -87,7 +89,7 @@ def size (e : Expr) : ℕ :=
   | DCC (Σ α β) => α.size + β.size + 1
   | DCC (Σ' α β) => α.size + β.size + 2
   | DCC (`β x) => β.size + x.size + 1
-  | DCC (,β x y) => β.size + x.size + y.size
+  | DCC (,β x y) => β.size + x.size + y.size + 1
   | DCC (Id α)      => α.size + 1
   | DCC (Fst β)    => β.size + 1
   | DCC (Snd β)    => β.size + 1
@@ -100,7 +102,7 @@ def size (e : Expr) : ℕ :=
   | DCC (Eval α β x) => α.size + β.size + x.size + 1
   | DCC (!x)   => x.size + 1
   | DCC (*x)   => x.size + 1
-  | DCC (&x)   => x.size * 5
+  | DCC (&x)   => x.size * 5 + 1
   | DCC (!<> x)   => x.size + 2
   | DCC ($<> x)   => x.size * 5 + 1
   | DCC (f x) => f.size + x.size
@@ -111,14 +113,14 @@ theorem size_pos : 0  = size e →  := by
   induction e <;> grind-/
 
 @[grind .]
-theorem point_size_lt : size ((Expr.points e).get n) ≤ size e := by
+theorem point_size_lt : size ((Expr.points e).get n) < size e := by
   induction e
   any_goals (
     fin_cases n <;>(try (simp [points, Vector.get, size]); grind))
   any_goals (simp [points, Vector.get, size])
 
 @[grind .]
-theorem point_size_lt' : size ((Expr.points e).get ⟨n, h⟩) ≤ size e := point_size_lt (n := ⟨n, h⟩)
+theorem point_size_lt' : size ((Expr.points e).get ⟨n, h⟩) < size e := point_size_lt (n := ⟨n, h⟩)
 
 theorem set_point_size_lt (h : n < point_arity e) (heq : Fin.mk n h = n₀) (hlt : p'.size < (e.points.get (Fin.mk n h)).size) : size (set_points e ((Expr.points e).set n p' h)) < e.size := by
   induction e

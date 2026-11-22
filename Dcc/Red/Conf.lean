@@ -32,6 +32,14 @@ theorem Red.conf_point (h₁ : Red ((points e).get ⟨n, hn⟩) p') (h₂ : Red 
     any_goals (grind only [points, point_arity])
   | .inr (.inl heq) =>
     cases e
+    case hint =>
+      match n with
+      | 0 =>
+        match h₂ with
+        | .point 0 hn hr =>
+          have ⟨_, h₁, h₂⟩ := h hr
+          exact ⟨_, aff_mk_point' h₁ (n := 0), aff_mk_point' h₂ (n := 0)⟩
+        | .hint => exact ⟨_, .single .hint, .single h₁⟩
     any_goals (grind only [points, point_arity])
     any_goals (
       match n with
@@ -162,6 +170,10 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
     | .congrFun (.congrArg h) =>
       exact ⟨_, .single (.congrFun (.congrArg h)), .single (by constructor)⟩
     | .congrArg h => nomatch h
+  case hint =>
+    match h₂ with
+    | .hint => exact ⟨_, .refl, .refl⟩
+    | .point 0 hn hr => exact ⟨_, .single hr, .single (by constructor)⟩
   case sigma =>
     match h₂ with
     | .sigma => exact ⟨_, .refl, .refl⟩
@@ -187,10 +199,9 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
         expose_names
         simp [point_arity] at h
       | congrFun hr =>
-        have ⟨_, h⟩ := hr.elim_point₁
-        dcc_simp at h
-        cases h.left
-        exact ⟨_, .single (.point 0 (by grind) (.congrFun h.right)), .single (by constructor)⟩
+        match hr with
+        | .point 0 hn h =>
+          exact ⟨_, .single (.point 0 (by grind) (.congrFun h)), .single (by constructor)⟩
       | congrArg hr =>
         match hr with
         | .point 0 hn h => exact ⟨_, .single (.point 0 (by grind) (.congrArg h)), .single (by constructor)⟩
@@ -201,23 +212,20 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
   case fmap | map =>
     cases h₂ with
     | congrFun hr =>
-      have ⟨_, h⟩ := hr.elim_point₁
-      dcc_simp at h
-      cases h.left
-      exact ⟨_, .single ((Red.congrFun h.right).mk_point (n := ⟨0, by grind⟩)), .single (by constructor)⟩
+      match hr with
+      | .point 0 hn h =>
+        exact ⟨_, .single ((Red.congrFun h).mk_point (n := ⟨0, by grind⟩)), .single (by constructor)⟩
     | congrArg hr =>
-      have ⟨_, h⟩ := hr.elim_point₁
-      dcc_simp at h
-      cases h.left
-      exact ⟨_, .single ((Red.congrArg h.right).mk_point (n := ⟨0, by grind⟩)), .single (by constructor)⟩
+      match hr with
+      | .point 0 hn h =>
+        exact ⟨_, .single ((Red.congrArg h).mk_point (n := ⟨0, by grind⟩)), .single (by constructor)⟩
     | _ => dcc_aesop' [force_reduce, force_step]
   case unbox =>
     cases h₂ with
     | congrFun hr =>
-      have ⟨_, h⟩ := hr.elim_point₁
-      dcc_simp at h
-      cases h.left
-      exact ⟨_, .refl, .single (by constructor)⟩
+      match hr with
+      | .point 0 hn h =>
+        exact ⟨_, .refl, .single (by constructor)⟩
     | congrArg hr =>
       match hr with
       | .point 0 hn hr => exact ⟨_, .single hr, .single (by constructor)⟩
@@ -233,13 +241,12 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
       | .point 2 hn hr =>
         exact ⟨_, .single (hr.congrFun.congrFun.mk_point (n := ⟨2, by grind⟩)), .single (by constructor)⟩
     | congrArg hr =>
-      have ⟨_, h⟩ := hr.elim_point₁
-      dcc_simp at h
-      cases h.left
-      exact ⟨_, .trans (.trans (.trans (.single (h.right.congrArg.mk_point (n := ⟨0, by grind⟩)))
-        (.single (h.right.congrArg.mk_point (n := ⟨1, by grind⟩))))
-        (.single (h.right.congrArg.congrArg.mk_point (n := ⟨2, by grind⟩))))
-        (.single (h.right.congrArg.congrFun.mk_point (n := ⟨2, by grind⟩))), .single (by constructor)⟩
+      match hr with
+      | .point 0 hn h =>
+        exact ⟨_, .trans (.trans (.trans (.single (h.congrArg.mk_point (n := ⟨0, by grind⟩)))
+          (.single (h.congrArg.mk_point (n := ⟨1, by grind⟩))))
+          (.single (h.congrArg.congrArg.mk_point (n := ⟨2, by grind⟩))))
+          (.single (h.congrArg.congrFun.mk_point (n := ⟨2, by grind⟩))), .single (by constructor)⟩
     | _ => dcc_aesop' [force_reduce, force_step]
   case evalc =>
     cases h₂ with
@@ -267,9 +274,9 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
   case id =>
     cases h₂ with
     | congrFun hr =>
-      have ⟨_, h⟩ := hr.elim_point₁
-      cases h.left
-      exact ⟨_, .refl, .single (by constructor)⟩
+      match hr with
+      | .point 0 hn h =>
+        exact ⟨_, .refl, .single (by constructor)⟩
     | congrArg hr => exact ⟨_, .single hr, .single (by constructor)⟩
     | point =>
         expose_names
@@ -278,9 +285,9 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
   case fstc | sndc =>
     cases h₂ with
     | congrFun hr =>
-      have ⟨_, h⟩ := hr.elim_point₁
-      cases h.left
-      exact ⟨_, .refl, .single (by constructor)⟩
+      match hr with
+      | .point 0 hn h =>
+        exact ⟨_, .refl, .single (by constructor)⟩
     | congrArg hr =>
       match hr with
       | .point 0 hn hr => exact ⟨_, .refl, .single (by constructor)⟩
@@ -345,13 +352,13 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
         | .point 1 hn hr => exact ⟨_, .single (.congrArg (.point 0 (by grind) (.point 0 (by simp [points, Vector.get, point_arity]) hr))), .single (by constructor)⟩
         | .point 2 hn hr => exact ⟨_, .single hr.congrFun, .single (by constructor)⟩
       | congrArg hr =>
-        have ⟨_, h⟩ := hr.elim_point₁
-        cases h.left
-        exact ⟨_, .single (.congrArg (.point 0 (by grind) (.point 1 (by simp [points, Vector.get, point_arity]) h.right))), .single (by constructor)⟩
+        match hr with
+        | .point 0 hn h =>
+          exact ⟨_, .single (.congrArg (.point 0 (by grind) (.point 1 (by simp [points, Vector.get, point_arity]) h))), .single (by constructor)⟩
     | congrArg hr =>
-      have ⟨_, h⟩ := hr.elim_point₁
-      cases h.left
-      exact ⟨_, .single (.congrArg (.point 0 (by grind) (.point 2 (by simp [points, Vector.get, point_arity]) h.right))), .single (by constructor)⟩
+      match hr with
+      | .point 0 hn h =>
+        exact ⟨_, .single (.congrArg (.point 0 (by grind) (.point 2 (by simp [points, Vector.get, point_arity]) h))), .single (by constructor)⟩
     | point =>
       expose_names
       simp [point_arity] at h
@@ -359,14 +366,12 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
   case congrArg hr ih =>
     rename_i x x' f
     cases h₂
-    <;> (try (
-      have ⟨p', heq, hrp⟩ := hr.elim_point₁
-      dcc_simp at heq; dcc_simp at hrp
-      cases heq))
     case eq_mk =>
       exact ⟨_, .single (by constructor), .single (.point 2 (by grind) (by assumption))⟩
     case sigma =>
-      exact ⟨_, .single .sigma, .trans (.single (.point 0 (by point_arity) (.congrArg hrp))) (.single (.point 1 (by point_arity) (.congrArg hrp)))⟩
+      match hr with
+      | .point 0 hn hrp =>
+        exact ⟨_, .single .sigma, .trans (.single (.point 0 (by point_arity) (.congrArg hrp))) (.single (.point 1 (by point_arity) (.congrArg hrp)))⟩
     case ind_bool_true | ind_bool_false =>
       nomatch hr
     case point h => grind only [point_arity]
@@ -384,12 +389,18 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
       match hr with
       | .point 0 hn hr => exact ⟨_, .single (by constructor), .trans (.single (.point 1 (by grind) hr)) (.single (.point 2 (by grind) hr))⟩
     case fmap | map =>
-      exact ⟨_, .single (by constructor), aff_mk_point'' 0 hrp.congrArg⟩
+      match hr with
+      | .point 0 hn hrp =>
+        exact ⟨_, .single (by constructor), aff_mk_point'' 0 hrp.congrArg⟩
     case unbox =>
-      exact ⟨_, .single (by constructor), .single hrp⟩
+      match hr with
+      | .point 0 hn hrp =>
+        exact ⟨_, .single (by constructor), .single hrp⟩
     case pair =>
-      exact ⟨_, .single (by constructor), .trans (.trans (aff_mk_point'' 0 hrp.congrArg) (aff_mk_point'' 1 hrp.congrArg))
-        ((aff_mk_point'' 2 hrp.congrArg.congrArg).trans (aff_mk_point'' 2 hrp.congrArg.congrFun))⟩
+      match hr with
+      | .point 0 hn hrp =>
+        exact ⟨_, .single (by constructor), .trans (.trans (aff_mk_point'' 0 hrp.congrArg) (aff_mk_point'' 1 hrp.congrArg))
+          ((aff_mk_point'' 2 hrp.congrArg.congrArg).trans (aff_mk_point'' 2 hrp.congrArg.congrFun))⟩
     case evalc =>
       match hr with
       | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
@@ -406,7 +417,10 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
     case comp =>
       exact ⟨_, .single (by constructor), .single hr.congrArg.congrArg⟩
     case curr => exact ⟨_, .single (by constructor), .single (.congrArg (.point 2 (by grind) (by assumption)))⟩
-    case curr' hr => exact ⟨_, .single (by constructor), .single (.congrArg (.point 0 (by grind) (.point 2 (by simp [points, Vector.get, point_arity]) (by assumption))))⟩
+    case curr' hr =>
+      match hr with
+      | .point 0 hn hrp =>
+        exact ⟨_, .single (by constructor), .single (.congrArg (.point 0 (by grind) (.point 2 (by simp [points, Vector.get, point_arity]) (by assumption))))⟩
     case congrFun hr => exact ⟨_, .single (.congrFun hr), .single (.congrArg (by assumption))⟩
     case congrArg hr =>
       have ⟨_, h₁, h₂⟩ := ih hr
@@ -414,10 +428,6 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
   case congrFun hr ih =>
     rename_i f f' x
     cases h₂
-    <;> (try (
-      have ⟨p', heq, hrp⟩ := hr.elim_point₁
-      dcc_simp at heq; dcc_simp at hrp
-      cases heq))
     case sigma =>
       match hr with
       | (.point 0 hn h) => exact ⟨_, .single .sigma, .single (.point 0 (by point_arity) (.congrFun h))⟩
@@ -464,8 +474,13 @@ theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Red.instRedRel.ReflT
       | .congrFun (.point 0 hn hr) => exact ⟨_, .single .eql, .single (.point 0 (by grind) (.congrFun hr))⟩
       | .congrArg (.point 0 hn hr) => exact ⟨_, .single .eql, .single (.point 0 (by grind) (.congrArg hr))⟩
     case map | fmap =>
-      exact ⟨_, .single (by constructor), aff_mk_point'' 0 hrp.congrFun⟩
-    case unbox => exact ⟨_, .single (by constructor), .refl⟩
+      match hr with
+      | .point 0 hn hrp =>
+        exact ⟨_, .single (by constructor), aff_mk_point'' 0 hrp.congrFun⟩
+    case unbox =>
+      match hr with
+      | .point 0 hn hrp =>
+        exact ⟨_, .single (by constructor), .refl⟩
     case pair =>
       match hr with
       | .point 0 hn hr =>

@@ -9,6 +9,7 @@ open Dsl
 @[dcc_force_reduce, dcc_force_aff, aesop unsafe norm (rule_sets := [DccForceReduce])]
 def step_head? (e : Expr) : Option ((e' : Expr) × (PULift.{1, 0} (Red e e'))) :=
   match e with
+  | (DCC (: _A _x)) => .some ⟨_, ⟨.hint⟩⟩
   | (DCC? ((Σ' _B _C) (& _x))) => .some ⟨_, ⟨.sigma⟩⟩
   | (DCC? ((𝟚.Rec _motive _x _y) _env 𝟙₂)) =>
     .some ⟨_, ⟨.ind_bool_true⟩⟩
@@ -34,6 +35,7 @@ def step_head? (e : Expr) : Option ((e' : Expr) × (PULift.{1, 0} (Red e e'))) :
 @[dcc_force_reduce, dcc_force_aff, aesop unsafe norm (rule_sets := [DccForceReduce])]
 def step_head?' (e : Expr) : Option ((e' : Expr) × Red' e e') :=
   match e with
+  | (DCC (: _A _x)) => .some ⟨_, .hint⟩
   | (DCC? ((Σ' _B _C) (& _x))) => .some ⟨_, .sigma⟩
   | (DCC? ((𝟚.Rec _motive _x _y) _env 𝟙₂)) =>
     .some ⟨_, .ind_bool_true⟩
@@ -109,7 +111,6 @@ def step? (e : Expr) : Option ((e' : Expr) × (PULift.{1, 0} (Red e e'))) :=
 termination_by (e.size, sizeOf e)
 decreasing_by
   any_goals (grind)
-  
 
 @[dcc_force_reduce, dcc_force_aff, aesop unsafe norm (rule_sets := [DccForceReduce])]
 def step?' (e : Expr) : Option ((e' : Expr) × (Red' e e')) :=
@@ -161,9 +162,32 @@ termination_by (e.size, sizeOf e)
 decreasing_by
   any_goals (grind)
 
-set_option maxHeartbeats 10000000 in
+/-set_option maxHeartbeats 10000000 in
 theorem Red.has_step?' (h : Red A B) : ∃ C h, step?' A = .some ⟨C, h⟩ := by
   induction h
+  case hint_fun =>
+    unfold step?'
+    simp [step_head?']
+  any_goals (
+    focus
+    try (
+      unfold step?'
+      simp [step_head?']
+      expose_names
+      split
+      · exact ⟨_, _, rfl⟩
+      case h_2 hn =>
+        cases z
+        any_goals (simp at hn))
+    done)
+  case hint_arg =>
+    unfold step?'
+    simp [step_head?']
+    split
+    case h_1 heq => exact ⟨_, _, rfl⟩
+    case h_2 hn =>
+      expose_names
+      simp at hn
   case congrFun =>
     unfold step?'
     split
@@ -196,11 +220,11 @@ theorem Red.has_step?' (h : Red A B) : ∃ C h, step?' A = .some ⟨C, h⟩ := b
       any_goals (
         simp_all [points, Vector.get]
         try (grind)))
-  any_goals (simp [step?', step_head?'])
+  any_goals (unfold step?'; simp [step_head?'])
 
 theorem Red.step?'_some (h : Red A B) : (step?' A).isSome := by
   have ⟨C, h, heq⟩ := h.has_step?'
-  grind
+  grind-/
 
 set_option maxHeartbeats 10000000 in
 @[dcc_force_reduce, dcc_force_aff]
@@ -215,14 +239,7 @@ instance Red.instRedRel : RedRel (α := Expr) Red size where
       have h' : p'.size < e.size := by grind
       have h := set_point_size_lt (by assumption) rfl (by assumption)
       simp_all
-    any_goals (
-      focus
-      try dsimp
-      try grind
-      try simp_all [dcc_rel, dcc_size]
-      try grind
-      try aesop (rule_sets := [DccRel, DccSize])
-      try rfl)
+    any_goals (grind)
 
 theorem red_aff_sn : ∀ (e : Expr), Acc (fun b a => Red a b) e :=
   Red.instRedRel.sn

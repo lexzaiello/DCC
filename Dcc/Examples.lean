@@ -293,7 +293,7 @@ def Bool.neq : Expr :=
               (∘ (Snd motive)
                  (Fst (`t_sigma_bool_top_or_bot (= 𝟚 𝟙₂ 𝟘₂)))))) 𝟙₂ ∗))
 
-#eval Expr.infer' Bool.neq
+#eval Expr.infer Bool.neq
 
 /-
 ∀ (A : Sort u) (x y z : A), (= A x y) → (= A y z) → (= A x z)
@@ -420,3 +420,35 @@ Except.ok (DCC
   ∗))
 -/
 
+open Dsl in
+#eval Expr.infer' (DCC (: (= 𝟙 ((Id 𝟙) ∗) ∗) ((refl (Id (Sort 0))) (& 𝟙) (& ∗))))
+
+open Dsl in
+#eval Expr.infer' (DCC (: (→ (= 𝟚 𝟙₂ 𝟘₂) 𝟘) Bool.neq))
+
+#eval Expr.infer' (DCC (: (= (→ (Sort 0) (Sort 0)) (Id (Sort 0)) (∘ (Id (Sort 0)) (Id (Sort 0))))
+                          ((refl (Id (Sort 1))) (& (→ (Sort 0) (Sort 0))) (& (Id (Sort 0))))))
+
+open Dsl in
+def ext₀ (A B f g : Expr) : Expr :=
+  DCC (: (→ ((Π (`𝟙 (! (! A)))
+                (`𝟙 (∘ (Eval (Σ A B)
+                             (∘ B (Fst B))
+                             (Eval A
+                                   B
+                                   (=' B)))
+                       (⟨,⟩(Λ (! A) (`A A) (∘ B (Fst (`A A))))
+                           (⟨,⟩(Λ A (`A A) (∘ B (Fst (`A A))))
+                               (Id A)
+                               (Λ A (`A A) (∘ f (Fst (`A A)))))
+                           (Λ (! A)
+                              (Σ' (`A A)
+                                  (Λ A (`A A) (∘ f (Fst (`A A)))))
+                              (∘ (∘ g (* A))
+                                 (Fst (Σ' (`A A)
+                                           (Λ A (`A A) (∘ f (Fst (`A A))))))))))))
+             ∗)
+            (= ((Π (`𝟙 A) (`𝟙 B)) ∗) f g))
+         (Id (= ((Π (`𝟙 A) (`𝟙 B)) ∗) f g)))
+
+#eval Expr.infer' (ext₀ (DCC (Sort 0)) (DCC (`(Sort 0) (Sort 0))) (DCC (Id (Sort 0))) (DCC (Id (Sort 0))))

@@ -129,51 +129,655 @@ def QuotSort.complete₁ (h : QuotSort e B u) : view_quot_sort e B = .ok ⟨u, h
 
 #eval Std.format <| pair.β.type (DCC (Sort 30)) 10 20
 
+open Dsl in
+inductive ViewDefEq (n : ℕ) : Expr → Type where
+  | pi    : ViewDefEq n (DCC (((Π B C) x) (hole n)))
+  | par   : (0 < point_arity x) → ViewDefEq n (DCC (x (hole n)))
+
+def view_def_eq (n : ℕ) (e : Expr) : Option (ViewDefEq n e) :=
+  open Dsl in match e with
+  | DCC ((Π _B _C) _x (hole m)) =>
+    if heq : m = n then
+      .some (heq ▸ .pi)
+    else .none
+  | DCC (x (hole m)) =>
+    if heq : m = n then
+      if hlt : 0 < point_arity x then .some (heq ▸ (.par hlt)) else .none
+    else .none
+  | _ => .none
+
+instance : View (ViewDefEq n) where
+  view := view_def_eq n
+  complete := by
+    intros
+    expose_names
+    cases h
+    case pi =>
+      unfold view_def_eq
+      dsimp
+      expose_names
+      have heq : View.view' ViewPi ((B.pi C).app x) = .inl .mk  := View.complete' ViewPi .mk
+      simp
+    any_goals (simp [view_def_eq])
+    case par =>
+      expose_names
+      cases x <;> grind
+
+/-open Dsl in
+inductive ViewDefEq (n : ℕ) : Expr → Type where
+  | pi       : ViewDefEq n (DCC (((Π B C) x) (hole n)))
+  | eq       : ViewDefEq n (DCC ((= A x y) (hole n)))
+  | bool_rec : ViewDefEq n (DCC ((𝟚.Rec motive x y) (hole n)))
+  | bot_rec  : ViewDefEq n (DCC ((𝟘.Rec motive) (hole n)))
+  | eql      : ViewDefEq n (DCC ((Eql B) (hole n)))
+  | eq'      : ViewDefEq n (DCC ((=' B) (hole n)))
+  | refl     : ViewDefEq n (DCC ((refl B) (hole n)))
+  | sigma    : ViewDefEq n (DCC ((Σ A B) (hole n)))
+  | sigma'   : ViewDefEq n (DCC ((Σ' A B) (hole n)))
+  | mkc      : ViewDefEq n (DCC ((,B x y) (hole n)))
+  | fst      : ViewDefEq n (DCC ((Fst B) (hole n)))
+  | snd      : ViewDefEq n (DCC ((Snd B) (hole n)))
+  | swap     : ViewDefEq n (DCC ((Swap B C) (hole n)))
+  | pair     : ViewDefEq n (DCC ((⟨,⟩C x y) (hole n)))
+  | curr'    : ViewDefEq n (DCC ((!Λ A B x) (hole n)))
+  | curr     : ViewDefEq n (DCC ((Λ A B x) (hole n)))
+  | eval     : ViewDefEq n (DCC ((Eval A B x) (hole n)))
+  | bang     : ViewDefEq n (DCC ((! A) (hole n)))
+  | box      : ViewDefEq n (DCC ((& A) (hole n)))
+  | map      : ViewDefEq n (DCC ((!<> A) (hole n)))
+  | fmap     : ViewDefEq n (DCC (($<> A) (hole n)))
+deriving Repr
+
+def view_def_eq (n : ℕ) (e : Expr) : Option (ViewDefEq n e) :=
+  open Dsl in match e with
+  | (DCC (($<> A) (hole m)))
+  | (DCC ((!<> A) (hole m)))
+  | (DCC ((& A) (hole m)))
+  | (DCC ((! A) (hole m)))
+  | (DCC ((Eval A B x) (hole m)))
+  | (DCC ((Λ A B x) (hole m)))
+  | (DCC ((!Λ A B x) (hole m)))
+  | (DCC ((⟨,⟩C x y) (hole m)))
+  | (DCC ((Swap B C) (hole m)))
+  | (DCC ((Snd B) (hole m)))
+  | (DCC ((Fst B) (hole m)))
+  | (DCC ((,B x y) (hole m)))
+  | (DCC ((Σ' A B) (hole m)))
+  | (DCC ((Σ A B) (hole m)))
+  | (DCC ((refl B) (hole m)))
+  | (DCC ((=' B) (hole m)))
+  | (DCC ((Eql B) (hole m)))
+  | (DCC ((𝟘.Rec motive) (hole m)))
+  | (DCC ((𝟚.Rec motive x y) (hole m)))
+  | (DCC ((= A x y) (hole m))) =>
+    if heq : m = n then
+      heq ▸ .some (by constructor)
+    else .none
+  | (DCC (x y (hole m))) =>
+    if heq : m = n then
+      match x, y, View.view' ViewPi (DCC (x y)) with
+      | DCC (Π B C), xA, .inl .mk => .some (heq ▸ .pi)
+      | _, _, .inr h => .none
+    else .none
+  | _ => .none
+
+instance : View (ViewDefEq n) where
+  view := view_def_eq n
+  complete := by
+    intros
+    expose_names
+    cases h
+    case pi =>
+      unfold view_def_eq
+      dsimp
+      expose_names
+      have heq : View.view' ViewPi ((B.pi C).app x) = .inl .mk  := View.complete' ViewPi .mk
+      simp [heq]
+    any_goals (simp [view_def_eq])-/
+
 -- For checking arguments under apps
 open Dsl in inductive DefEq : Expr → Expr → Type
-  | tm : (τ₁ →ᵦ τ₃) → (τ₂ →ᵦ τ₃) → DefEq τ₁ τ₂
+  | xil      : ((τ₁ (hole 1)) →ᵦ ((Π B₁ C₁) x₁ (hole 1)))
+    → ((τ₂ (hole 1)) →ᵦ ((= ((Π (`𝟙 A) (`𝟙 B)) ∗) f g) (hole 1)))
+    → DefEq (DCC (B (hole 1))) e₁
+    → DefEq (DCC (f (hole 1))) e₂
+    → DefEq (DCC (g (hole 1))) e₃
+    → (C₁ x₁ (& (& (hole 1)))) →ᵦ (= e₁ e₂ e₃)
+    → (B₁ x₁) →ᵦ (! (! A))
+    → DefEq τ₁ τ₂
+  | xir      : ((τ₁ (hole 1)) →ᵦ ((Π B₁ C₁) x₁ (hole 1)))
+    → ((τ₂ (hole 1)) →ᵦ ((= ((Π (`𝟙 A) (`𝟙 B)) ∗) f g) (hole 1)))
+    → DefEq (DCC (B (hole 1))) e₁
+    → DefEq (DCC (f (hole 1))) e₂
+    → DefEq (DCC (g (hole 1))) e₃
+    → (C₁ x₁ (& (& (hole 1)))) →ᵦ (= e₁ e₂ e₃)
+    → (B₁ x₁) →ᵦ (! (! A))
+    → DefEq τ₂ τ₁
+  | pi       : ((τ₁ (hole 1)) →ᵦ ((Π B₁ C₁) x₁ (hole 1)))
+    → ((τ₂ (hole 1)) →ᵦ ((Π B₂ C₂) x₂ (hole 1)))
+    → DefEq (DCC (B₁ x₁)) (DCC (B₂ x₂))
+    → DefEq (DCC (C₁ x₁ (hole 1)))
+            (DCC (C₂ x₂ (hole 1)))
+    → DefEq τ₁ τ₂
+  | tm       : ((τ₁ (hole 1)) →ᵦ τ₃) → ((τ₂ (hole 1)) →ᵦ τ₃)
+    → (View.Not (ViewDefEq 1) τ₃)
+    → DefEq τ₁ τ₂
+  | eta₁     : ((τ₁ (hole 1)) →ᵦ (x (hole 1))) → ((τ₂ (hole 1)) →ᵦ (y (hole 1)))
+    → (heq₁  : point_arity x = 1)
+    → (heq₂  : point_arity y = 1)
+    → DefEq (x.points.get ⟨0, by grind⟩) (y.points.get ⟨0, by grind⟩)
+    → (heq₃  : x = (y.set_points ⟨#[x.points.get ⟨0, by grind⟩], by grind⟩))
+    → DefEq τ₁ τ₂
+  | eta₂     : ((τ₁ (hole 1)) →ᵦ (x (hole 1))) → ((τ₂ (hole 1)) →ᵦ (y (hole 1)))
+    → (heq₁  : point_arity x = 2)
+    → (heq₂  : point_arity y = 2)
+    → DefEq (x.points.get ⟨0, by grind⟩) (y.points.get ⟨0, by grind⟩)
+    → DefEq (x.points.get ⟨1, by grind⟩) (y.points.get ⟨1, by grind⟩)
+    → (heq₃  : x = (y.set_points ⟨#[x.points.get ⟨0, by grind⟩, x.points.get ⟨1, by grind⟩], by grind⟩))
+    → DefEq τ₁ τ₂
+  | eta₃     : ((τ₁ (hole 1)) →ᵦ (x (hole 1))) → ((τ₂ (hole 1)) →ᵦ (y (hole 1)))
+    → (heq₁  : point_arity x = 3)
+    → (heq₂  : point_arity y = 3)
+    → DefEq (x.points.get ⟨0, by grind⟩) (y.points.get ⟨0, by grind⟩)
+    → DefEq (x.points.get ⟨1, by grind⟩) (y.points.get ⟨1, by grind⟩)
+    → DefEq (x.points.get ⟨2, by grind⟩) (y.points.get ⟨2, by grind⟩)
+    → (heq₃  : x = (y.set_points ⟨#[x.points.get ⟨0, by grind⟩, x.points.get ⟨1, by grind⟩, x.points.get ⟨2, by grind⟩], by grind⟩))
+    → DefEq τ₁ τ₂
+  | eta₄     : ((τ₁ (hole 1)) →ᵦ (x (hole 1))) → ((τ₂ (hole 1)) →ᵦ (y (hole 1)))
+    → (heq₁  : point_arity x = 4)
+    → (heq₂  : point_arity y = 4)
+    → DefEq (x.points.get ⟨0, by grind⟩) (y.points.get ⟨0, by grind⟩)
+    → DefEq (x.points.get ⟨1, by grind⟩) (y.points.get ⟨1, by grind⟩)
+    → DefEq (x.points.get ⟨2, by grind⟩) (y.points.get ⟨2, by grind⟩)
+    → DefEq (x.points.get ⟨3, by grind⟩) (y.points.get ⟨3, by grind⟩)
+    → (heq₃  : x = (y.set_points ⟨#[x.points.get ⟨0, by grind⟩, x.points.get ⟨1, by grind⟩,
+                                    x.points.get ⟨2, by grind⟩, x.points.get ⟨3, by grind⟩], by simp; grind⟩))
+    → DefEq τ₁ τ₂
 deriving Repr
 
 syntax gen_dcc "≡" gen_dcc : term
 macro_rules
   | `(term| $A:gen_dcc ≡ $B:gen_dcc) => `(DefEq (DCC $A) (DCC $B))
 
-def DefEq.push_head {A B : Expr} (h : A ≡ C) (hr : Red A B) : B ≡ C :=
+/-def DefEq.push_head {A B : Expr} (h : A ≡ C) (hr : Red A B) : B ≡ C :=
   match h with
-  | ⟨hr₁, hr₂⟩ =>
-    ⟨.push_head hr₁ hr, hr₂⟩
+  | .tm hr₁ hr₂ h₁ =>
+    .tm (.push_head hr₁ (.congrFun hr)) hr₂ h₁
+  | pi h₁ h₂ h₃ h₄ =>
+    .pi (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄
+  | .eq h₁ h₂ h₃ h₄ h₅ =>
+    .eq (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄ h₅
+  | .bool_rec h₁ h₂ h₃ h₄ h₅ =>
+    .bool_rec (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄ h₅
+  | .bot_rec h₁ h₂ h₃ =>
+    .bot_rec (.push_head h₁ (.congrFun hr)) h₂ h₃
+  | .eql h₁ h₂ h₃ =>
+    .eql (.push_head h₁ (.congrFun hr)) h₂ h₃
+  | .eq' h₁ h₂ h₃ =>
+    .eq' (.push_head h₁ (.congrFun hr)) h₂ h₃
+  | .refl h₁ h₂ h₃ =>
+    .refl (.push_head h₁ (.congrFun hr)) h₂ h₃
+  | .sigma h₁ h₂ h₃ h₄ =>
+    .sigma (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄
+  | .sigma' h₁ h₂ h₃ h₄ =>
+    .sigma' (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄
+  | .mkc h₁ h₂ h₃ h₄ h₅ =>
+    .mkc (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄ h₅
+  | .fst h₁ h₂ h₃ =>
+    .fst (.push_head h₁ (.congrFun hr)) h₂ h₃
+  | .snd h₁ h₂ h₃ =>
+    .snd (.push_head h₁ (.congrFun hr)) h₂ h₃
+  | .swap h₁ h₂ h₃ h₄ =>
+    .swap (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄
+  | .pair h₁ h₂ h₃ h₄ h₅ =>
+    .pair (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄ h₅
+  | .curr h₁ h₂ h₃ h₄ h₅ =>
+    .curr (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄ h₅
+  | .curr' h₁ h₂ h₃ h₄ h₅ =>
+    .curr' (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄ h₅
+  | .eval h₁ h₂ h₃ h₄ h₅ =>
+    .eval (.push_head h₁ (.congrFun hr)) h₂ h₃ h₄ h₅
+  | .bang h₁ h₂ h₃ =>
+    .bang (.push_head h₁ (.congrFun hr)) h₂ h₃
+  | .box h₁ h₂ h₃ =>
+    .box (.push_head h₁ (.congrFun hr)) h₂ h₃
+  | .fmap h₁ h₂ h₃ =>
+    .fmap (.push_head h₁ (.congrFun hr)) h₂ h₃
+  | .map h₁ h₂ h₃ =>
+    .map (.push_head h₁ (.congrFun hr)) h₂ h₃-/
 
-def DefEq.symm {A B : Expr} (h₁ : A ≡ B) : B ≡ A :=
+/-def DefEq.symm {A B : Expr} (h₁ : A ≡ B) : B ≡ A :=
   match h₁ with
-  | ⟨hr₁, hr₂⟩ => ⟨hr₂, hr₁⟩
+  | .tm hr₁ hr₂ h₁ => .tm hr₂ hr₁ h₁
+  | .pi h₁ h₂ h₃ h₄ => by
+    expose_names
+    exact .pi h₂ h₁ h₃.symm h₄.symm
 
 def DefEq.trans {A B C : Expr} (h₁ : A ≡ B) (h₂ : B ≡ C) : A ≡ C :=
   match h₁, h₂ with
-  | ⟨hr₁, hr₂⟩, ⟨hr₃, hr₄⟩ => ⟨hr₁, RedNorm.unique hr₂ hr₃ ▸ hr₄⟩
+  | .tm hr₁ hr₂ h₁, .tm hr₃ hr₄ h₂ => .tm hr₁ (RedNorm.unique hr₂ hr₃ ▸ hr₄) h₁
+  | .pi hr₁ hr₂ h₁ h₂, .pi hr₃ hr₄ h₃ h₄ => by
+    cases RedNorm.unique hr₂ hr₃
+    expose_names
+    exact .pi hr₁ hr₄ (h₁.trans h₃) (h₂.trans h₄)
+  | .tm hr₁ hr₂ h₁, .pi hr₃ hr₄ h₃ h₄ => by
+    cases RedNorm.unique hr₂ hr₃
+    exact (h₁.1 .mk).elim
+  | .pi hr₃ hr₄ h₃ h₄, .tm hr₁ hr₂ h₁ => by
+    cases RedNorm.unique hr₄ hr₁
+    exact (h₁.1 .mk).elim-/
 
 -- Reduces A B → DefEq A B
 
+open Dsl in
 def def_eq? (τ₁ τ₂ : Expr) : Except (DefEqError) (DefEq τ₁ τ₂) :=
-  if heq : reduce_all τ₁ = reduce_all τ₂ then
-    .ok ⟨reduce_reduces heq, reduce_reduces rfl⟩
-  else .error (.tm τ₁ τ₂)
+  match heq₁ : (reduce_all (DCC (τ₁ (hole 1)))), View.view' (ViewDefEq 1) (reduce_all (DCC (τ₁ (hole 1)))) with
+  | DCC (((Π B₁ C₁) x₁) (hole 1)), .inl .pi =>
+    match heq₂ : (reduce_all (DCC (τ₂ (hole 1)))), View.view' (ViewDefEq 1) (reduce_all (DCC (τ₂ (hole 1)))) with
+    | DCC (((Π B₂ C₂) x₂) (hole 1)), .inl .pi =>
+      match def_eq? (DCC (B₁ x₁)) (DCC (B₂ x₂)), def_eq? (DCC (C₁ x₁ (hole 1))) (DCC (C₂ x₂ (hole 1))) with
+      | .ok h₁, .ok h₂ =>
+        .ok (.pi (reduce_reduces heq₁) (reduce_reduces heq₂) h₁ h₂)
+      | _, _ => .error (.tm (DCC ((Π B₁ C₁) x₁)) (DCC ((Π B₂ C₂) x₂)))
+    | DCC ((= ((Π (`𝟙 A) (`𝟙 B)) ∗) f g) (hole 1)), .inl (.par hlt) =>
+      match heq₃ : (reduce_all (DCC (C₁ x₁ (& (& (hole 1)))))) with
+      | (DCC (= e₁ e₂ e₃)) =>
+        match def_eq? (DCC (B (hole 1))) e₁, def_eq? (DCC (f (hole 1))) e₂, def_eq? (DCC (g (hole 1))) e₃ with
+        | .ok h₁, .ok h₂, .ok h₃ =>
+          if heq₅ : (reduce_all (B₁.app x₁)) = (DCC (! (! A))) then
+            .ok (.xil (reduce_reduces heq₁) (reduce_reduces heq₂) h₁ h₂ h₃
+                      (reduce_reduces heq₃)
+                     (reduce_reduces heq₅))
+          else .error (.tm τ₁ τ₂)
+        | .error e, _, _ | _, .error e, _ | _, _, .error e => .error e
+      | _ => .error (.tm τ₁ τ₂)
+    | τ₂, _ => .error (.tm τ₁ τ₂)
+  | (DCC (x (hole 1))), .inl (.par hlt) =>
+    match heq₂ : (reduce_all (DCC (τ₂ (hole 1)))), View.view' (ViewDefEq 1) (reduce_all (DCC (τ₂ (hole 1)))) with
+    | DCC (((Π B₁ C₁) x₁) (hole 1)), .inl .pi =>
+      match x with
+      | DCC (= ((Π (`𝟙 A) (`𝟙 B)) ∗) f g) =>
+        match heq₃ : (reduce_all (DCC (C₁ x₁ (& (& (hole 1)))))) with
+        | (DCC (= e₁ e₂ e₃)) =>
+          match def_eq? (DCC (B (hole 1))) e₁, def_eq? (DCC (f (hole 1))) e₂, def_eq? (DCC (g (hole 1))) e₃ with
+          | .ok h₁, .ok h₂, .ok h₃ =>
+            if heq₅ : (reduce_all (B₁.app x₁)) = (DCC (! (! A))) then
+              .ok (.xir (reduce_reduces heq₂) (reduce_reduces heq₁) h₁ h₂ h₃
+                        (reduce_reduces heq₃)
+                        (reduce_reduces heq₅))
+            else .error (.tm τ₁ τ₂)
+          | .error e, _, _ | _, .error e, _ | _, _, .error e => .error e
+        | _ => .error (.tm τ₁ τ₂)
+      | _ => .error (.tm τ₁ τ₂)
+    | (DCC (y (hole 1))), .inl (.par hlt) =>
+      match cases_point_arity' x, cases_point_arity' y with
+      | .inl ⟨heq⟩, .inl ⟨heq₂⟩ => by simp_all
+      | .inr (.inl ⟨heqa⟩), .inr (.inl ⟨heqb⟩) =>
+        if heq : x = (y.set_points ⟨#[x.points.get ⟨0, by grind⟩], by grind⟩) then
+          match def_eq? _ _ with
+          | .ok h =>
+            .ok (.eta₁ (reduce_reduces heq₁)
+                       (reduce_reduces heq₂)
+                       heqa
+                       heqb
+                       h
+                       heq)
+          | .error e => .error e
+        else .error (.tm τ₁ τ₂)
+      | .inr (.inr (.inl ⟨heqa⟩)), .inr (.inr (.inl ⟨heqb⟩)) =>
+        if heq : x = (y.set_points ⟨#[x.points.get ⟨0, by grind⟩
+                                    , x.points.get ⟨1, by grind⟩], by grind⟩) then
+          match def_eq? _ _, def_eq? _ _ with
+          | .ok ha, .ok hb =>
+            .ok (.eta₂ (reduce_reduces heq₁)
+                       (reduce_reduces heq₂)
+                       heqa
+                       heqb
+                       ha
+                       hb
+                       heq)
+          | .error e, _ | _, .error e => .error e
+        else .error (.tm τ₁ τ₂)
+      | .inr (.inr (.inr (.inl ⟨heqa⟩))), .inr (.inr (.inr (.inl ⟨heqb⟩))) =>
+        if heq : x = (y.set_points ⟨#[x.points.get ⟨0, by grind⟩
+                                    , x.points.get ⟨1, by grind⟩
+                                    , x.points.get ⟨2, by grind⟩], by grind⟩) then
+          match def_eq? _ _, def_eq? _ _, def_eq? _ _ with
+          | .ok ha, .ok hb, .ok hc =>
+            .ok (.eta₃ (reduce_reduces heq₁)
+                       (reduce_reduces heq₂)
+                       heqa
+                       heqb
+                       ha
+                       hb
+                       hc
+                       heq)
+          | .error e, _, _ | _, .error e, _ | _, _, .error e => .error e
+        else .error (.tm τ₁ τ₂)
+      | .inr (.inr (.inr (.inr ⟨heqa⟩))), .inr (.inr (.inr (.inr ⟨heqb⟩))) =>
+        if heq : x = (y.set_points ⟨#[x.points.get ⟨0, by grind⟩
+                                    , x.points.get ⟨1, by grind⟩
+                                    , x.points.get ⟨2, by grind⟩
+                                    , x.points.get ⟨3, by grind⟩], by grind⟩) then
+          match def_eq? _ _, def_eq? _ _, def_eq? _ _, def_eq? _ _ with
+          | .ok ha, .ok hb, .ok hc, .ok hd =>
+            .ok (.eta₄ (reduce_reduces heq₁)
+                       (reduce_reduces heq₂)
+                       heqa
+                       heqb
+                       ha
+                       hb
+                       hc
+                       hd
+                       heq)
+          | .error e, _, _, _ | _, .error e, _, _ | _, _, .error e, _ | _, _, _, .error e => .error e
+        else .error (.tm τ₁ τ₂)
+      | _, _ => .error (.tm τ₁ τ₂)
+    | τ₂, _ => .error (.tm τ₁ τ₂)
+  | τ₁', .inr h₁ =>
+    if heq : τ₁' = (reduce_all (DCC (τ₂ (hole 1)))) then
+      .ok (.tm (reduce_reduces heq₁) (reduce_reduces heq.symm) h₁)
+    else
+      .error (.tm τ₁ τ₂)
+termination_by τ₁.size + τ₂.size
+decreasing_by
+  have _h_dec₁ := decreasing? (A := τ₁) Red (reduce_sound rfl)
+  have _h_dec₂ := decreasing? (A := τ₂) Red (reduce_sound rfl)
+  any_goals (grind)
+  any_goals (
+    try (have _hlt₁ := point_size_lt' (e := x) (n := 0) (h := by grind))
+    try (have hlt₂ := point_size_lt' (e := x) (n := 1) (h := by grind))
+    try (have hlt₃ := point_size_lt' (e := x) (n := 2) (h := by grind))
+    try (have hlt₄ := point_size_lt' (e := x) (n := 3) (h := by grind))
+    try (have _hlt₁ := point_size_lt' (e := y) (n := 0) (h := by grind))
+    try (have hlt₂ := point_size_lt' (e := y) (n := 1) (h := by grind))
+    try (have hlt₃ := point_size_lt' (e := y) (n := 2) (h := by grind))
+    try (have hlt₄ := point_size_lt' (e := y) (n := 3) (h := by grind))
+    grind)
 
+set_option maxHeartbeats 100000000000 in
+open Dsl in
 @[dcc_reduce, aesop safe destruct (rule_sets := [DccReduce])]
 def DefEq.complete {τ₁ τ₂ : Expr} (h : DefEq τ₁ τ₂) : def_eq? τ₁ τ₂ = .ok h := by
   induction h
-  case tm hr₁ hr₂ =>
+  case xil hr₁ hr₂ hr₃ hr₄ hr₅ hr₆ hr₇ ih₁ ih₂ ih₃ =>
+    have heq₁ := RedNorm.complete hr₁
+    have heq₂ := RedNorm.complete hr₂
+    have heq₆ := RedNorm.complete hr₆
+    have heq₇ := RedNorm.complete hr₇
+    unfold def_eq?
+    simp [reduce_all]
+    expose_names
+    have heq_view₁ := View.complete' (e := (reduce Red (DCC (τ₁_1 (hole 1)))).1) (ViewDefEq 1) (heq₁ ▸ .pi)
+    have heq_view₂ := View.complete' (e := (reduce Red (DCC (τ₂_1 (hole 1)))).1) (ViewDefEq 1) (heq₂ ▸ (by constructor; grind))
+    simp [heq_view₁]
+    split
+    case h_1 heq' _ =>
+      cases heq'.symm.trans heq₁
+      simp [heq_view₂]
+      split
+      case h_1 heq' _ => cases heq'.symm.trans heq₂
+      case h_2 heq' _ =>
+        cases heq'.symm.trans heq₂
+        split
+        case h_1 heq' =>
+          cases heq'.symm.trans heq₆
+          simp [heq₇, ih₁, ih₂, ih₃]
+          simp [reduce_reduces, heq₆]
+        case h_2 heq' _ hn =>
+          cases heq'.symm.trans heq₂
+          exact (hn _ _ _ heq₆).elim
+      case h_3 hn₁ hn₂ =>
+        exact (hn₂ _ _ _ _ (by grind) heq₂ (by grind)).elim
+    case h_2 | h_3 => grind
+  case xir hr₁ hr₂ hr₃ hr₄ hr₅ hr₆ hr₇ ih₁ ih₂ ih₃ =>
+    have heq₁ := RedNorm.complete hr₁
+    have heq₂ := RedNorm.complete hr₂
+    have heq₆ := RedNorm.complete hr₆
+    have heq₇ := RedNorm.complete hr₇
+    unfold def_eq?
+    simp [reduce_all]
+    expose_names
+    have heq_view₁ := View.complete' (e := (reduce Red (DCC (τ₁_1 (hole 1)))).1) (ViewDefEq 1) (heq₁ ▸ .pi)
+    have heq_view₂ := View.complete' (e := (reduce Red (DCC (τ₂_1 (hole 1)))).1) (ViewDefEq 1) (heq₂ ▸ (by constructor; grind))
+    simp [heq_view₁]
+    split
+    case h_1 heq' _ => cases heq'.symm.trans heq₂
+    case h_2 heq' _ =>
+      cases heq'.symm.trans heq₂
+      split
+      case h_1 heq' _ =>
+        cases heq'.symm.trans heq₁
+        simp [reduce_reduces]
+        split
+        case h_1 heq' =>
+          cases heq'.symm.trans heq₆
+          simp [heq₇, ih₁, ih₂, ih₃]
+        case h_2 hn => exact (hn _ _ _ heq₆).elim
+      case h_2 heq' hn =>
+        cases heq'.symm.trans heq₁
+        expose_names
+        simp [point_arity] at hlt_1
+      case h_3 hn₁ hn₂ =>
+        exact (hn₁ _ _ _ heq₁ (by grind)).elim
+    case h_3 =>
+      split
+      case isTrue heq' =>
+        cases (heq'.symm.trans heq₂).symm.trans heq₁
+      case isFalse hn _ _ => exact (hn.1 (heq₂ ▸ (by constructor; grind))).elim
+  case tm hr₁ hr₂ hn =>
     expose_names
     have heq₁ := RedNorm.complete hr₁
     have heq₂ := RedNorm.complete hr₂
-    simp [def_eq?, reduce_all, heq₁, heq₂]
-    constructor <;> apply RedNorm.heq
+    have heq  := View.complete'' _ hn
+    unfold def_eq?
+    simp [reduce_all]
+    have heq'' := heq₁.trans heq₂.symm
+    subst heq₁
+    simp [heq, heq₂.symm]
+    constructor
+    <;> simp [reduce_reduces]
+  case pi hr₁ hr₂ hdeq₁ hdeq₂ heq₁ heq₂ =>
+    expose_names
+    have heq₃ := RedNorm.complete hr₁
+    have heq₄ := RedNorm.complete hr₂
+    unfold def_eq?
+    simp [reduce_all]
+    have heq_view := View.complete' (e := (reduce Red (DCC (τ₁_1 (hole 1)))).1) (ViewDefEq 1) (heq₃ ▸ (by constructor))
+    simp [heq_view]
+    split
+    case h_1 =>
+      expose_names
+      cases heq.symm.trans heq₃
+      have heq_view := View.complete' (e := (reduce Red (DCC (τ₂_1 (hole 1)))).1) (ViewDefEq 1) (heq₄ ▸ (by constructor))
+      simp [heq_view]
+      split
+      case h_1 =>
+        expose_names
+        cases heq_2.symm.trans heq₄
+        simp [heq₁, heq₂]
+        constructor <;> simp [reduce_reduces]
+      case h_2 heq' _ => cases heq'.symm.trans heq₄
+      case h_3 hn _ =>
+        exact (hn _ _ _ heq₄ (by grind)).elim
+    any_goals (grind)
+  case eta₁ =>
+    expose_names
+    have heq₃ := RedNorm.complete a
+    have heq₄ := RedNorm.complete a_1
+    unfold def_eq?
+    simp [reduce_all]
+    have heq_view := View.complete' (e := (reduce Red (DCC (τ₁_1 (hole 1)))).1) (ViewDefEq 1) (heq₃ ▸ (by constructor; grind))
+    simp [heq_view]
+    have heq_view₂ := View.complete' (e := (reduce Red (DCC (τ₂_1 (hole 1)))).1) (ViewDefEq 1) (heq₄ ▸ (by constructor; grind))
+    simp [heq_view₂]
+    split
+    · expose_names
+      cases heq.symm.trans heq₃
+      simp [point_arity] at heq₁
+    case h_2 =>
+      split
+      case h_1 =>
+        expose_names
+        cases heq.symm.trans heq₃
+        cases heq_2.symm.trans heq₄
+        split
+        case h_1 | h_2 => simp [point_arity] at heq₂
+      case h_2 =>
+        expose_names
+        cases heq.symm.trans heq₃
+        cases heq_2.symm.trans heq₄
+        have heq_ar₁ : cases_point_arity' _ = .inr (.inl ⟨heq₁⟩) := by
+          cases x
+          any_goals (simp [cases_point_arity', point_arity])
+          try (any_goals (simp [point_arity] at heq₁))
+        have heq_ar₂ : cases_point_arity' _ = .inr (.inl ⟨heq₂⟩) := by
+          cases y
+          any_goals (simp [cases_point_arity', point_arity]; try grind)
+        expose_names
+        simp [heq_ar₁, heq_ar₂, heq₃_1]
+        simp [a_ih]
+        constructor <;> simp [reduce_reduces]
+      case h_3 heq' _ _ hn =>
+        expose_names
+        cases heq.symm.trans heq₃
+        exact (hn y (by grind) heq₄ (by grind)).elim
+    case h_3 hn _ => exact ((heq₃ ▸ hn).1 (by constructor; grind)).elim
+  case eta₂ =>
+    expose_names
+    have heq₃ := RedNorm.complete a
+    have heq₄ := RedNorm.complete a_1
+    unfold def_eq?
+    simp [reduce_all]
+    have heq_view := View.complete' (e := (reduce Red (DCC (τ₁_1 (hole 1)))).1) (ViewDefEq 1) (heq₃ ▸ (by constructor; grind))
+    simp [heq_view]
+    have heq_view₂ := View.complete' (e := (reduce Red (DCC (τ₂_1 (hole 1)))).1) (ViewDefEq 1) (heq₄ ▸ (by constructor; grind))
+    simp [heq_view₂]
+    split
+    · expose_names
+      cases heq.symm.trans heq₃
+      simp [point_arity] at heq₁
+    case h_2 =>
+      split
+      case h_1 =>
+        expose_names
+        cases heq.symm.trans heq₃
+        cases heq_2.symm.trans heq₄
+        split
+        case h_1 | h_2 => simp [point_arity] at heq₂
+      case h_2 =>
+        expose_names
+        cases heq.symm.trans heq₃
+        cases heq_2.symm.trans heq₄
+        have heq_ar₁ : cases_point_arity' _ = .inr (.inr (.inl ⟨heq₁⟩)) := by
+          cases x
+          any_goals (simp [cases_point_arity', point_arity])
+          try (any_goals (simp [point_arity] at heq₁))
+        have heq_ar₂ : cases_point_arity' _ = .inr (.inr (.inl ⟨heq₂⟩)) := by
+          cases y
+          any_goals (simp [cases_point_arity', point_arity]; try grind)
+        expose_names
+        simp [heq_ar₁, heq_ar₂, heq₃_1]
+        simp [a_ih, a_ih_1]
+        constructor <;> simp [reduce_reduces]
+      case h_3 heq' _ _ hn =>
+        expose_names
+        cases heq.symm.trans heq₃
+        exact (hn y (by grind) heq₄ (by grind)).elim
+    case h_3 hn _ => exact ((heq₃ ▸ hn).1 (by constructor; grind)).elim
+  case eta₃ =>
+    expose_names
+    have heq₃ := RedNorm.complete a
+    have heq₄ := RedNorm.complete a_1
+    unfold def_eq?
+    simp [reduce_all]
+    have heq_view := View.complete' (e := (reduce Red (DCC (τ₁_1 (hole 1)))).1) (ViewDefEq 1) (heq₃ ▸ (by constructor; grind))
+    simp [heq_view]
+    have heq_view₂ := View.complete' (e := (reduce Red (DCC (τ₂_1 (hole 1)))).1) (ViewDefEq 1) (heq₄ ▸ (by constructor; grind))
+    simp [heq_view₂]
+    split
+    · expose_names
+      cases heq.symm.trans heq₃
+      simp [point_arity] at heq₁
+    case h_2 =>
+      split
+      case h_1 =>
+        expose_names
+        cases heq.symm.trans heq₃
+        cases heq_2.symm.trans heq₄
+        split
+        case h_1 | h_2 => simp [point_arity] at heq₂
+      case h_2 =>
+        expose_names
+        cases heq.symm.trans heq₃
+        cases heq_2.symm.trans heq₄
+        have heq_ar₁ : cases_point_arity' _ = .inr (.inr (.inr (.inl ⟨heq₁⟩))) := by
+          cases x
+          any_goals (simp [cases_point_arity', point_arity])
+          try (any_goals (simp [point_arity] at heq₁))
+        have heq_ar₂ : cases_point_arity' _ = .inr (.inr (.inr (.inl ⟨heq₂⟩))) := by
+          cases y
+          any_goals (simp [cases_point_arity', point_arity]; try grind)
+        expose_names
+        simp [heq_ar₁, heq_ar₂, heq₃_1]
+        simp [a_ih, a_ih_1, a_ih_2]
+        constructor <;> simp [reduce_reduces]
+      case h_3 heq' _ _ hn =>
+        expose_names
+        cases heq.symm.trans heq₃
+        exact (hn y (by grind) heq₄ (by grind)).elim
+    case h_3 hn _ =>
+      exact (hn.1 (heq₃ ▸ (.par (by grind)))).elim
+  case eta₄ =>
+    expose_names
+    have heq₃ := RedNorm.complete a
+    have heq₄ := RedNorm.complete a_1
+    unfold def_eq?
+    simp [reduce_all]
+    have heq_view := View.complete' (e := (reduce Red (DCC (τ₁_1 (hole 1)))).1) (ViewDefEq 1) (heq₃ ▸ (by constructor; grind))
+    simp [heq_view]
+    have heq_view₂ := View.complete' (e := (reduce Red (DCC (τ₂_1 (hole 1)))).1) (ViewDefEq 1) (heq₄ ▸ (by constructor; grind))
+    simp [heq_view₂]
+    split
+    · expose_names
+      cases heq.symm.trans heq₃
+      simp [point_arity] at heq₁
+    case h_2 =>
+      split
+      case h_1 =>
+        expose_names
+        cases heq.symm.trans heq₃
+        cases heq_2.symm.trans heq₄
+        split
+        case h_1 | h_2 => simp [point_arity] at heq₂
+      case h_2 =>
+        expose_names
+        cases heq.symm.trans heq₃
+        cases heq_2.symm.trans heq₄
+        have heq_ar₁ : cases_point_arity' _ = .inr (.inr (.inr (.inr ⟨heq₁⟩))) := by
+          cases x
+          any_goals (simp [cases_point_arity', point_arity])
+          try (any_goals (simp [point_arity] at heq₁))
+        have heq_ar₂ : cases_point_arity' _ = .inr (.inr (.inr (.inr ⟨heq₂⟩))) := by
+          cases y
+          any_goals (simp [cases_point_arity', point_arity]; try grind)
+        expose_names
+        simp [heq_ar₁, heq_ar₂, heq₃_1]
+        simp [a_ih, a_ih_1, a_ih_2, a_ih_3]
+        constructor <;> simp [reduce_reduces]
+      case h_3 heq' _ _ hn =>
+        expose_names
+        cases heq.symm.trans heq₃
+        exact (hn y (by grind) heq₄ (by grind)).elim
+    case h_3 hn _ =>
+      exact (hn.1 (heq₃ ▸ (.par (by grind)))).elim
 
 open Dsl in
 inductive Arrow : Expr → Expr → Expr → Type
   | simple : A →ᵦ A' → B →ᵦ B' → Arrow A' B' (DCC (→ A B))
 deriving Repr
 
-inductive Hole : (level : ℕ) → Expr → Expr → Type
+/-inductive Hole : (level : ℕ) → Expr → Expr → Type
   | mk    : (View.And (View.Not ViewBang) (View.Not ViewSigma) A)
     → Hole lv A (open Dsl in (DCC (hole lv)))
   | sigma : Hole lv A x
@@ -235,7 +839,7 @@ def Hole.complete_fst (h : Hole lv A x) : (mk_hole lv A).fst = x := by
 
 def Hole.complete_snd (h : Hole lv A x) : (mk_hole lv A).snd ≍ h := by
   have heq := h.complete
-  rw [heq]
+  rw [heq]-/
 
 /-
 This hole mechanism does not work. Holes should either be accurately generated,
@@ -243,7 +847,7 @@ or just use η-reduction.
 -/
 open Dsl in
 inductive ArrowSort : Expr → Level → Expr → Type
-  | mk : (B xA) →ᵦ A' → Hole C.max_hole.succ A' x_hole → (C xA x_hole) →ᵦ (Sort v) → ArrowSort A' v (DCC ((Π B C) xA))
+  | mk : (B xA) →ᵦ A' → (C xA (hole C.max_hole.succ)) →ᵦ (Sort v) → ArrowSort A' v (DCC ((Π B C) xA))
 deriving Repr
 
 def ArrowSort.is_norm (h : ArrowSort A u τ) : IsNorm Red A :=
@@ -253,9 +857,9 @@ def ArrowSort.is_norm (h : ArrowSort A u τ) : IsNorm Red A :=
 def read_arrow_sort (τ : Expr) : Except (TypeError τ) (Σ (A : Expr) (v : Level), ArrowSort A v τ) :=
   open Dsl in match τ with
   | (DCC ((Π _B C) x)) =>
-    match heq₁ : (reduce_all (DCC (C x #((mk_hole _ _).1)))) with
+    match heq₁ : (reduce_all (DCC (C x #(hole C.max_hole.succ)))) with
     | DCC Sort _v =>
-      .ok ⟨_, _, (reduce_reduces rfl), (mk_hole _ _).2, (reduce_reduces heq₁)⟩
+      .ok ⟨_, _, (reduce_reduces rfl), (reduce_reduces heq₁)⟩
     | τ₀ => .error (.unexpected τ₀ τ)
   | τ => .error (.unexpected τ τ)
 
@@ -271,23 +875,18 @@ def view_arrow_sort₁ (τ A : Expr) : Except (TypeError τ) (Σ (v : Level), Ar
 @[dcc_judge, aesop safe destruct (rule_sets := [DccReduce])]
 def ArrowSort.read_complete (h : ArrowSort A v τ) : read_arrow_sort τ = .ok ⟨A, v, h⟩ := by
   cases h with
-  | mk hrt₁ hrt₂ hrt₃ =>
+  | mk hrt₁ hrt₂ =>
     have h₁ := hrt₁.complete_fst
     have h₂ := hrt₂.complete
-    have h₃ := hrt₃.complete_fst
     simp [read_arrow_sort, reduce_all]
     split
     case h_1 heq' =>
-      rw [h₁, h₂] at heq'
-      cases heq'.symm.trans h₃
+      rw [h₂] at heq'
+      cases heq'
       cases h₁
-      simp [reduce_reduces, h₂, hrt₂.complete_snd]
-      · cases hrt₃
-        grind
+      simp [reduce_reduces]
     case h_2 hn =>
-      exact (hn _ (by
-        rw [h₁, h₂]
-        assumption)).elim
+      exact (hn _ (by rw [h₂])).elim
 
 @[dcc_judge, aesop safe destruct (rule_sets := [DccReduce])]
 def ArrowSort.view_complete (h : ArrowSort A v τ) : view_arrow_sort₁ τ A = .ok ⟨v, h⟩ := by
@@ -420,13 +1019,21 @@ def read_arrow'₁ (τ A : Expr) : Except (TypeError τ) ((B : Expr) × (Arrow' 
       .error (.mismatch A A' τ)
   | .error e => .error e
 
-def DefEq.elim_norml {A B : Expr} (h : A ≡ B) (hn : IsNorm Red A) : B →ᵦ A :=
+/-def DefEq.elim_norml {A B : Expr} (h : A ≡ B) (hn_pi : View.Not ViewPi (reduce_all A)) (hn : IsNorm Red A) : B →ᵦ A :=
   match h with
-  | ⟨hr₁, hr₂⟩ => RedNorm.elim_norm hr₁ hn ▸ hr₂
+  | .tm hr₁ hr₂ hn₀ => RedNorm.elim_norm hr₁ hn ▸ hr₂
+  | .pi hr₁ hr₂ _ _ => by
+    expose_names
+    have heq : reduce_all A = ((B₁.pi C₁).app x₁) := hr₁.complete
+    exact ((heq ▸ hn_pi).1 .mk).elim
 
-def DefEq.elim_normr {A B : Expr} (h : A ≡ B) (hn : IsNorm Red B) : A →ᵦ B :=
+def DefEq.elim_normr {A B : Expr} (h : A ≡ B) (hn_pi : View.Not ViewPi (reduce_all B)) (hn : IsNorm Red B) : A →ᵦ B :=
   match h with
-  | ⟨hr₁, hr₂⟩ => RedNorm.elim_norm hr₂ hn ▸ hr₁
+  | .tm hr₁ hr₂ _ => RedNorm.elim_norm hr₂ hn ▸ hr₁
+  | .pi hr₁ hr₂ _ _ => by
+    expose_names
+    have heq : reduce_all B = ((B₂.pi C₂).app x₂) := hr₂.complete
+    exact ((heq ▸ hn_pi).1 .mk).elim-/
 
 def read_arrow₃ (τ A B : Expr) : Except (TypeError τ) (Arrow A B τ) :=
   match read_arrow τ with
@@ -702,9 +1309,8 @@ abbrev comp.g.type := Arrow
 open Dsl in
 inductive Eval.x.type : Expr → Expr → Expr → Expr → Type where
   | mk : (B xA) →ᵦ A'
-    → Hole C.max_hole.succ A' xC
-    → (C xA xC) →ᵦ ((Π B₂ C') x₂)
-    → (B₂ x₂) ≡ (B' xC)
+    → (C xA (hole C.max_hole.succ)) →ᵦ ((Π B₂ C') x₂)
+    → (B₂ x₂) ≡ (B' (hole C.max_hole.succ))
     → Eval.x.type A' B' C' (DCC ((Π B C) xA))
 deriving Repr
 
@@ -712,11 +1318,11 @@ def read_eval_x_type (τ A B : Expr) : Except (TypeError τ) (Σ (C : Expr), Eva
   open Dsl in match τ with
   | (DCC ((Π B' C) xA)) =>
     if heq₁ : reduce_all (DCC (B' xA)) = A then
-      match heq : reduce_all (DCC (C xA #((mk_hole C.max_hole.succ (reduce_all (DCC (B' xA)))).1))) with
+      match heq : reduce_all (DCC (C xA (hole C.max_hole.succ))) with
       | DCC ((Π B₂ _C₂) x₂) =>
-        match (DCC (B₂ x₂)).def_eq? (DCC (B #((mk_hole C.max_hole.succ (reduce_all (DCC (B' xA)))).1))) with
+        match (DCC (B₂ x₂)).def_eq? (DCC (B (hole C.max_hole.succ))) with
         | .ok h₃ =>
-          .ok ⟨_, reduce_reduces heq₁, (mk_hole _ _).2, reduce_reduces (heq₁ ▸ heq), (heq₁ ▸ h₃)⟩
+          .ok ⟨_, reduce_reduces heq₁, reduce_reduces heq, h₃⟩
         | .error e => .error (.sub C (.def_eq e))
       | C' => .error (.unexpected τ C')
     else .error (.mismatch A (reduce_all (DCC (B xA))) C)
@@ -725,34 +1331,23 @@ def read_eval_x_type (τ A B : Expr) : Except (TypeError τ) (Σ (C : Expr), Eva
 @[dcc_judge, aesop safe destruct (rule_sets := [DccReduce]), aesop safe forward (rule_sets := [DccReduce])]
 def Eval.x.type.complete (h : Eval.x.type A B C τ) : read_eval_x_type τ A B = .ok ⟨C, h⟩ := by
   cases h with
-  | mk h₁ h₂ h₃ h₄ =>
+  | mk h₁ h₂ h₃ =>
     have heq₁ := h₁.complete
     have heq₂ := h₂.complete
     have heq₃ := h₃.complete
-    have heq₄ := h₄.complete
     simp [read_eval_x_type, heq₁, reduce_all]
     split
     case h_1 heq' =>
-      rw [heq₁, heq₂] at heq'
-      cases heq'.symm.trans heq₃
+      cases heq'.symm.trans heq₂
       split
       case h_1 h' heq' =>
         simp [reduce_reduces]
-        · constructor
-          · rw [heq₂]
-          · constructor
-            · rw [heq₂]
-            · constructor
-              · cases h₃
-                congr!
-                · simp [heq₂]
-              · grind
+        cases heq'.symm.trans heq₃
+        rfl
       case h_2 => grind
     case h_2 hn =>
       cases heq₁
-      exact (hn _ _ _ (by
-        rw [heq₂]
-        exact heq₃)).elim
+      exact (hn _ _ _ (by rw [heq₂])).elim
 
 open Dsl in
 inductive Curr.x.type : Expr → Expr → Expr → Expr → Type where
@@ -1054,6 +1649,15 @@ inductive Judge : Expr → Expr → Type where
     → (C' x') →ᵦ C₂
     → Subst (DCC (Subst A' C₂)) C''
     → Judge (DCC (f x)) (open Dsl in (DCC ((Π (`𝟙 A') (`𝟙 C'')) ∗)))
+  | hint₁    : Judge x A
+    → (View.Not ViewPi τ)
+    → A ≡ τ
+    → Judge (DCC (: τ x)) τ
+  | hint₂    : Judge x τ
+    → τ ≡ ((Π B C) xA)
+    → (B xA) →ᵦ A'
+    → Subst (DCC (Subst A' C)) C'
+    → Judge (open Dsl in (DCC (: ((Π B C) xA) x))) (open Dsl in (DCC ((Π B C) xA)))
   | ind_bot  : Judge motive τ_motive
     → Arrow A τ_motive₂ τ_motive
     → Arrow (DCC 𝟘) (DCC Sort v) τ_motive₂
@@ -1507,6 +2111,16 @@ def infer (e : Expr) : Except (TypeError e) (Σ' (t : Expr), Judge e t) :=
       | .error ε => .error (.sub x ε)
     | .ok ⟨t, _⟩ => .error (.unexpected t f)
     | .error ε => .error (.sub f ε)
+  | (DCC (: A x)) =>
+    match x.infer with
+    | .ok ⟨τ_x, ht⟩ =>
+      match τ_x.def_eq? A with
+      | .ok h_deq =>
+        match View.view' ViewPi A with
+        | .inl .mk => .ok ⟨_, .hint₂ ht h_deq (reduce_reduces rfl) (do_subst _ .mk).2⟩
+        | .inr h => .ok ⟨_, .hint₁ ht h h_deq⟩
+      | .error e => .error (.sub τ_x (.def_eq e))
+    | .error e => .error (.sub x e)
   | e => .error (.unexpected e e)
 
 abbrev infer' (e : Expr) : Except (TypeError e) Expr := (·.fst) <$> e.infer

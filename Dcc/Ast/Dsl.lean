@@ -99,6 +99,8 @@ open Lean.Syntax in macro_rules
   | `(DCC[$ty:gen_dcc_loc] 𝟚)                                        => field ty "bool"
   | `(DCC[$ty:gen_dcc_loc] 𝟘)                                        => field ty "bot"
   | `(DCC[$ty:gen_dcc_loc] ∗)                                        => field ty "tintro"
+  | `(DCC[$ty:gen_dcc_loc] (: $A:gen_dcc $x:gen_dcc)) => do
+    return mkApp (← field ty "hint") #[← `(DCC[$ty:gen_dcc_loc] $A), ← `(DCC[$ty:gen_dcc_loc] $x)]
   | `(DCC[$ty:gen_dcc_loc] (Subst $A:gen_dcc $x:gen_dcc))                 => do
     return mkApp (← field ty "subst") #[← `(DCC[$ty:gen_dcc_loc] $A), ← `(DCC[$ty:gen_dcc_loc] $x)]
   | `(DCC[$ty:gen_dcc_loc] (Subst $A:gen_dcc $B:gen_dcc $x:gen_dcc))                 => do

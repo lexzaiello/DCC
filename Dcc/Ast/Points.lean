@@ -13,6 +13,7 @@ namespace Expr
 @[inline, grind, dcc_size]
 def point_arity (e : Expr) : ℕ :=
   open Dsl in match e with
+  | DCC (: _A _x) => 1
   | DCC? (Subst _A _x) => 0
   | DCC? (Subst _A _B _x) => 3
   | DCC? (? _x) => 1
@@ -54,6 +55,7 @@ def point_arity (e : Expr) : ℕ :=
 @[aesop norm (rule_sets := [DccForceReduce]), grind, dcc_rel]
 def points (e : Expr) : Vector Expr (point_arity e) :=
   match e with
+  | DCC (: A x) => ⟨#[x], by grind⟩
   | DCC? (Subst A x) => ⟨#[], by grind⟩
   | DCC? (Subst A B x) => ⟨#[A, B, x], by grind⟩
   | DCC? (𝟘.Rec motive) => ⟨#[motive], by grind⟩
@@ -92,6 +94,9 @@ def points (e : Expr) : Vector Expr (point_arity e) :=
 @[aesop norm (rule_sets := [DccForceReduce]), grind, dcc_reduce]
 def set_points (e : Expr) (points' : Vector Expr (point_arity e)) : Expr :=
   match e with
+  | DCC (: A x) =>
+    have heq : point_arity (DCC? (: A x)) = 1 := by grind
+    .hint A points'[0]
   | DCC? (Subst A x) =>
     have heq : point_arity (DCC? (Subst A x)) = 0 := by grind
     .subst A x
@@ -284,7 +289,8 @@ theorem set_same_point_comp {e x y : Expr} {p : Fin (point_arity e)} : set_point
 @[grind, dcc_size, aesop safe norm (rule_sets := [DccSize])]
 def max_hole (e : Expr) : ℕ :=
   match e with
-  | DCC? (Subst A x) => 0
+  | DCC (: _A x) => x.max_hole
+  | DCC? (Subst _A _x) => 0
   | DCC? (Subst A B x) => max A.max_hole (max B.max_hole x.max_hole)
   | DCC? (𝟚.Rec motive x y) => max motive.max_hole (max x.max_hole y.max_hole)
   | DCC? (𝟘.Rec motive) => motive.max_hole
@@ -323,7 +329,8 @@ def max_hole (e : Expr) : ℕ :=
 @[grind, dcc_size, aesop safe norm (rule_sets := [DccSize])]
 def min_hole (e : Expr) : ℕ :=
   match e with
-  | DCC? (Subst A x) => 0
+  | DCC (: _A x) => x.min_hole
+  | DCC? (Subst _A _x) => 0
   | DCC? (Subst A B x) => min A.min_hole (min B.min_hole x.min_hole)
   | DCC? (𝟚.Rec motive x y) => min motive.min_hole (min x.min_hole y.min_hole)
   | DCC? (𝟘.Rec motive) => motive.min_hole

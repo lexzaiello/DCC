@@ -44,4 +44,5 @@ inductive Expr where
   | hole_ty     : Expr  → Expr
   | subst₂      : Expr  → Expr  → Expr → Expr
   | subst       : Expr  → Expr  → Expr
+  | hint        : Expr  → Expr  → Expr
 deriving BEq, DecidableEq, Inhabited

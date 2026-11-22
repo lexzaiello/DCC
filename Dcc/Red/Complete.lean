@@ -39,6 +39,11 @@ theorem semi_complete {A B : Expr} (hr : A.Red B) : ∃ B', ∃ (h : A.Red B'), 
     case h_2 =>
       cases hr
       any_goals (grind)
+      case hint =>
+        split
+        · expose_names
+          exact ⟨_, .point 0 (by grind) h₁, rfl⟩
+        · simp [step_head?] at heq_none
       case point hn hr =>
         expose_names
         rw [heq] at hn

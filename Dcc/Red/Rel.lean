@@ -15,6 +15,7 @@ inductive Red : Expr → Expr → Prop
 /-
 Core reductions:
 -/
+  | hint           : Red (DCC (: A x)) x
   | eql            : Red (DCC ((Eql B) (& x) (& y))) (DCC (= (B x) y y))
   | eq_mk          : Red (DCC ((=' B) x y z)) (DCC (= (B x) y z))
   | map            : Red (DCC? ((!<> f) (& x))) (DCC? (!(f x)))
@@ -50,6 +51,7 @@ inductive Red' : Expr → Expr → Type
 /-
 Core reductions:
 -/
+  | hint           : Red' (DCC (: A x)) x
   | eql            : Red' (DCC ((Eql B) (& x) (& y))) (DCC (= (B x) y y))
   | eq_mk          : Red' (DCC ((=' B) x y z)) (DCC (= (B x) y z))
   | map            : Red' (DCC? ((!<> f) (& x))) (DCC? (!(f x)))
@@ -117,22 +119,6 @@ instance (A B : Expr) : Repr (PLift (Red A B)) := ⟨fun _ _ => "⋯"⟩
 theorem Red.mkCongrFun (h : Red f f') : Red (DCC? (f x)) (DCC? (f' x)) := .congrFun h
 theorem Red.mkCongArg (h : Red x x') : Red (DCC? (f x)) (DCC? (f x')) := .congrArg h
 
-@[aesop safe forward (rule_sets := [DccForceReduce])]
-theorem Red.elim_point₁ {A B : Expr} (hr : Red A B) (h_arr : point_arity A = 1 := by rfl) : ∃ p', B = (A.set_points (A.points.set 0 p')) ∧ Red A.points[0] p' := by
-  unfold point_arity at h_arr
-  split at h_arr
-  any_goals (simp at h_arr)
-  any_goals (
-    expose_names
-    dcc_simp
-    cases hr
-    simp at h_arr_1
-    expose_names
-    simp [point_arity] at h
-    cases h
-    dcc_simp
-    assumption)
-
 theorem Red.mk_point {x y e : Expr} (n : Fin (point_arity e) := by exact ⟨0, by grind⟩) (hr : Red x y := by assumption) (heq : (points e)[n] = x := by first | grind | (dcc_simp; rfl)) : Red e (e.set_points ((points e).set n y)) := .point n (by grind) (by
   cases heq
   exact hr)
@@ -184,5 +170,3 @@ theorem congrArg_of_single (h : Red y y' := by assumption) : Relation.ReflTransG
 attribute [aesop safe (rule_sets := [DccForceReduce]) [constructors]] Relation.ReflTransGen
 
 end Expr
-
-

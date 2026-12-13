@@ -36,7 +36,7 @@ motive : (x : A) → (W B C) x → Sort v
 -/
 
 open Dsl in
-inductive IsRedex : Expr → Prop
+inductive IsRedex : Expr → Type
   | ind_w           : IsRedex (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x₂ y f)))
   | ind_eq          : IsRedex (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃)))
   | pair            : IsRedex (DCC? ((⟨,⟩β M N) x))
@@ -424,9 +424,9 @@ inductive Devel : Expr → Expr → Prop
   | ind_w           : Devel e e'
     → Devel y y'
     → Devel f f'
-    → Devel x x'
+    → Devel x₂ x'
     → Devel (DCC (W.Rec B C motive)) w_rec'
-    → Devel (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x y f))) (DCC (e' y' f' (∘ (w_rec' x' e') f')))
+    → Devel (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x₂ y f))) (DCC (e' y' f' (∘ (w_rec' x' e') f')))
   | ind_eq          : Devel case_refl case_refl'
     → Devel env env'
     → Devel x x'
@@ -455,7 +455,7 @@ inductive Devel : Expr → Expr → Prop
   | comp            : Devel (DCC (y z)) y' → Devel x x' → Devel (DCC? ((∘ x y) z)) (DCC (x' y'))
   | curr            : Devel x x' → Devel (DCC (,β y z)) y' → Devel (DCC? ((Λ α β x) y z)) (DCC? (x' y'))
   | sigma           : Devel (DCC (B x)) B' → Devel (DCC (C x)) C' → Devel (DCC? ((Σ' B C) x)) (DCC (Σ B' C'))
-  | congr           : (¬ IsRedex (DCC (f x))) → Devel f f' → Devel x x' → Devel (DCC (f x)) (DCC (f' x'))
+  | congr           : (IsRedex (DCC (f x)) → False) → Devel f f' → Devel x x' → Devel (DCC (f x)) (DCC (f' x'))
   | point₁          : (heq : point_arity e = 1) → Devel e.points[0] x' → Devel e (e.set_points ⟨#[x'], by simp_all⟩)
   | point₂          : (heq : point_arity e = 2) → Devel e.points[0] x' → Devel e.points[1] y' → Devel e (e.set_points ⟨#[x', y'], by simp_all⟩)
   | point₃          : (heq : point_arity e = 3) → Devel e.points[0] x' → Devel e.points[1] y' → Devel e.points[2] z' → Devel e (e.set_points ⟨#[x', y', z'], by simp_all⟩)

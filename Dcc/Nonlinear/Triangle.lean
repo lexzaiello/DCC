@@ -119,16 +119,6 @@ theorem literal_size_pos : 0 < literal_size e := by
   induction e
   <;> grind
 
-theorem point_literal_size_lt (n : ℕ) (hlt : n < point_arity e) : literal_size (e.points.get ⟨n, hlt⟩) < literal_size e := by
-  cases e
-  any_goals (
-    dsimp [point_arity] at hlt
-    interval_cases n
-    any_goals (
-      simp [points, Vector.get, literal_size]
-      try omega))
-  any_goals (grind [point_arity])
-
 open Lean Parser.Tactic in
 syntax "cases_lit_size" "[" elimTarget,* "]" : tactic
 syntax "cases_lit_size" "*" : tactic
@@ -144,6 +134,16 @@ macro_rules
     `(tactic| (
       try (casesm* _ = _)
       (try simp [points, Vector.get, literal_size]); (try omega)))
+
+theorem point_literal_size_lt (n : ℕ) (hlt : n < point_arity e := by cases_lit_size *) : literal_size (e.points.get ⟨n, hlt⟩) < literal_size e := by
+  cases e
+  any_goals (
+    dsimp [point_arity] at hlt
+    interval_cases n
+    any_goals (
+      simp [points, Vector.get, literal_size]
+      try omega))
+  any_goals (grind [point_arity])
 
 open Mathlib.Tactic in
 open Lean.Elab.Tactic in
@@ -360,16 +360,12 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
       iterate 2 (cases_and_arity h_7)
       cases_and_arity hr₂
       iterate 3 (cases_and_arity h_12)
-      have hlt : literal_size e < literal_size A := by
-        cases_lit_size [h]
-      have hlt₂ : literal_size y < literal_size A := by
-        cases_lit_size [h]
-      have hlt₃ : literal_size f < literal_size A := by
-        cases_lit_size [h]
-      have hlt₄ : literal_size x < literal_size A := by
-        cases_lit_size [h]
-      have hlt₅ : literal_size (B_1.ind_w C motive) < literal_size A := by
-        cases_lit_size [h]
+      do_matching (
+        have hlt₁ := Devel.literal_size A _ _ hdev.x0
+        have hlt₂ := Devel.literal_size A _ _ hdev.x1
+        try (have hlt₃ := Devel.literal_size A _ _ hdev.x2)
+        try (have hlt₄ := Devel.literal_size A _ _ hdev.x3)
+        try (have hlt₅ := Devel.literal_size A _ _ hdev.x4)) on (Devel _ _) with hdev
       have ha := ParRed.diamond (by assumption) h_2
       have hb := ParRed.diamond (by assumption) h_3
       have hc := ParRed.diamond (by assumption) h_4
@@ -388,14 +384,11 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
         expose_names
         cases h_12
         any_goals (cases_arity))
-      have hlt₁ : literal_size case_refl < literal_size A := by
-        cases_lit_size [h]
-      have hlt₂ : literal_size env < literal_size A := by
-        cases_lit_size [h]
-      have hlt₃ : literal_size x < literal_size A := by
-        cases_lit_size [h]
-      have hlt₄ : literal_size ((B₂.refl.app env₂).app x₃) < literal_size A := by
-        cases_lit_size [h]
+      do_matching (
+        have hlt₁ := Devel.literal_size A _ _ hdev.x0
+        have hlt₂ := Devel.literal_size A _ _ hdev.x1
+        try (have hlt₃ := Devel.literal_size A _ _ hdev.x2)
+        try (have hlt₄ := Devel.literal_size A _ _ hdev.x3)) on (Devel _ _) with hdev
       have ha := ParRed.diamond (by assumption) h_2
       have hb := ParRed.diamond (by assumption) h_3
       have hc := ParRed.diamond (by assumption) h_4
@@ -471,43 +464,32 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
   | .ind_w hr₁ hr₂ hr₃ hr₄ hr₅ =>
     cases h_devel
     case ind_w =>
+      do_matching (
+        have hlt₁ := Devel.literal_size A _ _ hdev.x0
+        have hlt₂ := Devel.literal_size A _ _ hdev.x1
+        try (have hlt₃ := Devel.literal_size A _ _ hdev.x2)
+        try (have hlt₄ := Devel.literal_size A _ _ hdev.x3)
+        try (have hlt₅ := Devel.literal_size A _ _ hdev.x4)
+        try (have hlt₆ := Devel.literal_size A _ _ hdev.x5)) on (Devel _ _) with hdev
       constructor
       · constructor
         · constructor
           · expose_names
-            have hlt : literal_size e < literal_size A := by
-              cases h_3
-              simp [literal_size]
-              omega
             exact ParRed.diamond (by assumption) (by assumption)
           · expose_names
-            have hlt : literal_size y < literal_size A := by
-              cases h_3
-              simp [literal_size]
-              omega
             exact ParRed.diamond (by assumption) (by assumption)
         · expose_names
-          have hlt : f.literal_size < A.literal_size := by
-            cases_lit_size [h_3]
           exact ParRed.diamond (by assumption) (by assumption)
       · constructor
         · constructor
           · constructor
             · expose_names
-              have hlt : (B_1.ind_w C motive).literal_size < A.literal_size := by
-                cases_lit_size [h_3]
               exact ParRed.diamond (by assumption) (by assumption)
             · expose_names
-              have hlt : x₂.literal_size < A.literal_size := by
-                cases_lit_size [h_3]
               exact ParRed.diamond (by assumption) (by assumption)
           · expose_names
-            have hlt : e.literal_size < A.literal_size := by
-              cases_lit_size [h_3]
             exact ParRed.diamond (by assumption) (by assumption)
         · expose_names
-          have hlt : f.literal_size < A.literal_size := by
-            cases_lit_size [h_3]
           exact ParRed.diamond (by assumption) (by assumption)
         · rfl
     any_goals (cases_arity)
@@ -585,5 +567,124 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
 termination_by (literal_size A, literal_size B)
 
 #check ParRed.diamond
+
+def is_redex (e : Expr) : Option (IsRedex e) :=
+  open Dsl in match e with
+  | (DCC ((Eql B) x y))
+  | (DCC ((=' B) x y z))
+  | (DCC? ((⟨,⟩β M N) x))
+  | (DCC? ((Eval _α _β x) (,__β y z)))
+  | (DCC? ((`β x) y))
+  | (DCC? ((Id α) x))
+  | (DCC? ((Fst _β) (,β a b)))
+  | (DCC? ((Snd _β) (,β a b)))
+  | (DCC? ((∘ x y) z))
+  | (DCC? ((Λ α β x) y z))
+  | (DCC? ((𝟚.Rec motive x y) env 𝟙₂))
+  | (DCC? ((𝟚.Rec motive x y) env 𝟘₂))
+  | (DCC? ((Σ' B C) x))
+  | (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x₂ y f)))
+  | (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃))) =>
+    .some (by constructor)
+  | _ => .none
+
+def IsRedex.complete (h : IsRedex e) : is_redex e = .some h := by
+  cases h
+  <;> (simp [is_redex])
+
+declare_syntax_cat tgt
+
+syntax "with" "[" Lean.Parser.Tactic.elimTarget,* "]" : tgt
+
+macro "vars_decreasing" "[" tm:term,* "]" "in" in_e:term hwith:(tgt)? : tactic => do
+  let nms := (List.range tm.getElems.size).map (fun x => (Lean.mkIdent (Lean.Name.str .anonymous s!"x.{x}").eraseMacroScopes))
+  let tacs : Array (Lean.TSyntax `tactic) ← (tm.getElems.zip nms.toArray).mapM (fun (idt, h) => do
+    match hwith with
+    | .some x =>
+      match x with
+      | `(tgt| with [$tgts,*]) =>
+        `(tactic| (
+          try (let $h : Expr.literal_size $idt < Expr.literal_size $in_e := by cases_lit_size [$tgts,*])
+          try (have $h := point_literal_size_lt (n := $idt) (e := $in_e) (hlt := by cases_lit_size [$tgts,*]))))
+      | x => Lean.Macro.throwErrorAt x "unsupported"
+    | .none => `(tactic| (
+      try (let $h : Expr.literal_size $idt < Expr.literal_size $in_e := by cases_lit_size *)
+      try (have $h := point_literal_size_lt (n := $idt) (e := $in_e) (hlt := by cases_lit_size *)))))
+  `(tactic| ($[$tacs:tactic]*))
+
+set_option maxHeartbeats 2000000 in
+def devel (e : Expr) : Σ' (e' : Expr), Devel e e' :=
+  open Dsl in match e.cases_point_arity' with
+  | .inl ⟨heq⟩ => by
+    cases heq₀ : e
+    case app f x  =>
+      match heq : is_redex (DCC (f x)) with
+      | .some h_redex =>
+        match heq : e, (heq₀ ▸ h_redex) with
+        | (DCC ((W.Rec B C motive) x e₀ ((W.Sup B₂ C₂) x₂ y f))), .ind_w =>
+          vars_decreasing [e₀, y, f, x₂, (DCC (W.Rec B C motive))] in e with [heq]
+          exact heq₀ ▸ ⟨_, .ind_w (devel _).2 (devel _).2 (devel _).2 (devel _).2 (devel _).2⟩
+        | (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃))), .ind_eq =>
+          vars_decreasing [case_refl, env, x, (DCC ((Refl B₂) env₂ x₃))] in e with [heq]
+          exact heq₀ ▸ ⟨_, .ind_eq (devel _).2 (devel _).2 (devel _).2 (devel _).2⟩
+        | (DCC? ((⟨,⟩β M N) x)), .pair =>
+          vars_decreasing [(DCC (β x)), (DCC (M x)), (DCC (N x))] in e with [heq]
+          exact heq₀ ▸ ⟨_, .pair (devel _).2 (devel _).2 (devel _).2⟩
+        | (DCC ((Eql B) x y)), .eql =>
+          vars_decreasing [(DCC (B x)), y] in e with [heq]
+          exact heq₀ ▸ ⟨_, .eql (devel _).2 (devel _).2⟩
+        | (DCC ((=' B) x y z)), .eq_mk =>
+          vars_decreasing [(DCC (B x)), y, z] in e with [heq]
+          exact heq₀ ▸ ⟨_, .eq_mk (devel _).2 (devel _).2 (devel _).2⟩
+        | (DCC? ((Eval _α _β x) (,__β y z))), .evalc =>
+          vars_decreasing [(DCC (x y)), z] in e with [heq]
+          exact heq₀ ▸ ⟨_, .evalc (devel _).2 (devel _).2⟩
+        | (DCC? ((𝟚.Rec motive x y) env 𝟙₂)), .ind_bool_true =>
+          vars_decreasing [(DCC (x env))] in e with [heq]
+          exact heq₀ ▸ ⟨_, .ind_bool_true (devel _).2⟩
+        | (DCC? ((𝟚.Rec motive x y) env 𝟘₂)), .ind_bool_false =>
+          vars_decreasing [(DCC (y env))] in e with [heq]
+          exact heq₀ ▸ ⟨_, .ind_bool_false (devel _).2⟩
+        | (DCC? ((`β x) y)), .quot =>
+          vars_decreasing [x] in e with [heq]
+          exact heq₀ ▸ ⟨_, .quot (devel _).2⟩
+        | (DCC? ((Id α) x)), .id =>
+          vars_decreasing [x] in e with [heq]
+          exact heq₀ ▸ ⟨_, .id (devel _).2⟩
+        | (DCC? ((Fst _β) (,β a b))), .fstc =>
+          vars_decreasing [a] in e with [heq]
+          exact heq₀ ▸ ⟨_, .fstc (devel _).2⟩
+        | (DCC? ((Snd _β) (,β a b))), .sndc =>
+          vars_decreasing [b] in e with [heq]
+          exact heq₀ ▸ ⟨_, .sndc (devel _).2⟩
+        | (DCC? ((∘ x y) z)), .comp =>
+          vars_decreasing [(DCC (y z)), x] in e with [heq]
+          exact heq₀ ▸ ⟨_, .comp (devel _).2 (devel _).2⟩
+        | (DCC? ((Λ α β x) y z)), .curr =>
+          vars_decreasing [x, (DCC (,β y z))] in e with [heq]
+          exact heq₀ ▸ ⟨_, .curr (devel _).2 (devel _).2⟩
+        | (DCC? ((Σ' B C) x)), .sigma =>
+          vars_decreasing [DCC (B x), DCC (C x)] in e with [heq]
+          exact heq₀ ▸ ⟨_, .sigma (devel _).2 (devel _).2⟩
+      | .none =>
+        have hn : IsRedex (DCC (f x)) → False := fun h => by simp_all [h.complete]
+        exact ⟨_, .congr hn (devel _).2 (devel _).2⟩
+    any_goals (cases heq₀; cases_arity)
+    any_goals (exact ⟨_, by constructor⟩)
+  | .inr (.inl ⟨heq⟩) => by
+    vars_decreasing [0] in e with [heq]
+    exact ⟨_, .point₁ heq (devel _).2⟩
+  | .inr (.inr (.inl ⟨heq⟩)) => by
+    vars_decreasing [0, 1] in e with [heq]
+    exact ⟨_, .point₂ heq (devel _).2 (devel _).2⟩
+  | .inr (.inr (.inr (.inl ⟨heq⟩))) => by
+    vars_decreasing [0, 1, 2] in e with [heq]
+    exact ⟨_, .point₃ heq (devel _).2 (devel _).2 (devel _).2⟩
+  | .inr (.inr (.inr (.inr ⟨heq⟩))) => by
+    cases e
+    <;> cases_arity
+termination_by literal_size e
+
+#check devel
 
 end Expr

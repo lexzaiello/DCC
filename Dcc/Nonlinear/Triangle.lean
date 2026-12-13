@@ -725,4 +725,73 @@ termination_by literal_size e
 
 #check devel
 
+theorem cases_point_eq₁ (heq : point_arity e = 1) : cases_point_arity' e = .inr (.inl ⟨heq⟩) := by
+  cases e
+  any_goals (cases_arity)
+  any_goals (simp [cases_point_arity', point_arity])
+
+theorem cases_point_eq₂ (heq : point_arity e = 2) : cases_point_arity' e = .inr (.inr (.inl ⟨heq⟩)) := by
+  cases e
+  any_goals (cases_arity)
+  any_goals (simp [cases_point_arity', point_arity])
+
+theorem cases_point_eq₃ (heq : point_arity e = 3) : cases_point_arity' e = .inr (.inr (.inr (.inl ⟨heq⟩))) := by
+  cases e
+  any_goals (cases_arity)
+  any_goals (simp [cases_point_arity', point_arity])
+
+theorem cases_point_eq₄ (heq : point_arity e = 4) : cases_point_arity' e = .inr (.inr (.inr (.inr ⟨heq⟩))) := by
+  cases e
+  any_goals (cases_arity)
+
+set_option maxHeartbeats 200000000 in
+theorem Devel.complete (h : Devel A B) : devel A =  ⟨B, h⟩ := by
+  induction h
+  case congr =>
+    expose_names
+    unfold devel
+    dsimp [cases_point_arity', point_arity, view_no_points]
+    have heq : is_redex (DCC (f x)) = .none := by
+      apply Option.eq_none_iff_forall_ne_some.mpr
+      intro hh
+      exact (h hh).elim
+    simp [heq]
+    split
+    case h_1 heq' =>
+      cases heq'.symm.trans heq
+    · grind
+  case ind_w | pair | ind_eq | eql | eq_mk | evalc | ind_bool_true | ind_bool_false
+  | quot | id | fstc | sndc | comp | curr | sigma =>
+    expose_names
+    unfold devel
+    dsimp [cases_point_arity', point_arity, view_no_points]
+    simp [is_redex]
+    grind
+  case point₁ =>
+    expose_names
+    unfold devel
+    have heq : cases_point_arity' e = (.inr (.inl ⟨heq⟩)) := cases_point_eq₁ heq
+    rw [heq]
+    simp
+    grind
+  case point₂ =>
+    expose_names
+    unfold devel
+    have heq : cases_point_arity' e = (.inr (.inr (.inl ⟨heq⟩))) := cases_point_eq₂ heq
+    rw [heq]
+    simp
+    grind
+  case point₃ =>
+    expose_names
+    unfold devel
+    have heq : cases_point_arity' e = (.inr (.inr (.inr (.inl ⟨heq⟩)))) := cases_point_eq₃ heq
+    rw [heq]
+    simp
+    grind
+  any_goals (
+    unfold devel
+    rfl)
+
+#check Devel.complete
+
 end Expr

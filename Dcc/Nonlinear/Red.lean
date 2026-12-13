@@ -91,9 +91,11 @@ inductive ParRed    : Expr → Expr → Prop
     → ParRed x₂ x'
     → ParRed (DCC (W.Rec B C motive)) w_rec'
     → ParRed (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x₂ y f))) (DCC (e' y' f' (∘ (w_rec' x' e') f')))
-  | ind_eq          : ParRed (DCC (case_refl env x)) f'
-    → ParRed (DCC ((Refl B₂) env₂ x₃)) x'
-    → ParRed (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃))) (DCC (f' x'))
+  | ind_eq          : ParRed case_refl case_refl'
+    → ParRed env env'
+    → ParRed x x'
+    → ParRed (DCC ((Refl B₂) env₂ x₃)) x₂'
+    → ParRed (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃))) (DCC (case_refl' env' x' x₂'))
   | pair            : ParRed (DCC (β x)) β'
     → ParRed (DCC (M x)) M'
     → ParRed (DCC (N x)) N'
@@ -296,8 +298,12 @@ theorem ParRed.to_red_star (h : A ⇒ᵦ B) : A ↠ᵦ B := by
     · apply Relation.ReflTransGen.single
       constructor
     · apply Relation.ReflTransGen.trans
-      · exact a_ih.congr_fun
-      · exact a_ih_1.congr_arg
+      · exact a_ih.congr_fun.congr_fun.congr_fun
+      · apply Relation.ReflTransGen.trans
+        · exact a_ih_1.congr_arg.congr_fun.congr_fun
+        · apply Relation.ReflTransGen.trans
+          · exact a_ih_2.congr_arg.congr_fun
+          · exact a_ih_3.congr_arg
   case pair ih₁ ih₂ ih₃ =>
     apply Relation.ReflTransGen.trans
     · apply Relation.ReflTransGen.single
@@ -421,9 +427,11 @@ inductive Devel : Expr → Expr → Prop
     → Devel x x'
     → Devel (DCC (W.Rec B C motive)) w_rec'
     → Devel (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x y f))) (DCC (e' y' f' (∘ (w_rec' x' e') f')))
-  | ind_eq          : Devel (DCC (case_refl env x)) f'
-    → Devel (DCC ((Refl B₂) env₂ x₃)) x'
-    → Devel (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃))) (DCC (f' x'))
+  | ind_eq          : Devel case_refl case_refl'
+    → Devel env env'
+    → Devel x x'
+    → Devel (DCC ((Refl B₂) env₂ x₃)) x₂'
+    → Devel (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃))) (DCC (case_refl' env' x' x₂'))
   | pair            : Devel (DCC (β x)) β'
     → Devel (DCC (M x)) M'
     → Devel (DCC (N x)) N'

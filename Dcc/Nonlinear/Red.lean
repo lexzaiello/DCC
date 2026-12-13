@@ -124,15 +124,17 @@ inductive ParRed    : Expr → Expr → Prop
   | point₂          : (heq : point_arity e = 2) → ParRed e.points[0] x' → ParRed e.points[1] y' → ParRed e (e.set_points ⟨#[x', y'], by simp_all⟩)
   | point₃          : (heq : point_arity e = 3) → ParRed e.points[0] x' → ParRed e.points[1] y' → ParRed e.points[2] z' → ParRed e (e.set_points ⟨#[x', y', z'], by simp_all⟩)
 
-scoped syntax gen_dcc "→ᵦ" gen_dcc : term
-scoped syntax gen_dcc "↠ᵦ" gen_dcc : term
-scoped syntax gen_dcc "⇒ᵦ" gen_dcc : term
+scoped syntax gen_dcc "→ᵦ" gen_dcc  : term
+scoped syntax gen_dcc "↠ᵦ" gen_dcc  : term
+scoped syntax gen_dcc "⇒ᵦ" gen_dcc  : term
+scoped syntax gen_dcc "⇒ᵦ*" gen_dcc : term
 
 open Dsl in
 macro_rules
   | `($A:gen_dcc →ᵦ $B:gen_dcc) => `(Red (DCC $A) (DCC $B))
   | `($A:gen_dcc ⇒ᵦ $B:gen_dcc) => `(ParRed (DCC $A) (DCC $B))
   | `($A:gen_dcc ↠ᵦ $B:gen_dcc) => `(Relation.ReflTransGen Red (DCC $A) (DCC $B))
+  | `($A:gen_dcc ⇒ᵦ* $B:gen_dcc) => `(Relation.ReflTransGen ParRed (DCC $A) (DCC $B))
 
 end Expr
 
@@ -462,3 +464,28 @@ inductive Devel : Expr → Expr → Prop
 
 end Expr
 
+namespace Relation
+
+namespace ReflTransGen
+
+open Expr
+
+theorem to_par_red (h : A ↠ᵦ B) : A ⇒ᵦ* B := by
+  induction h using head_induction_on with
+  | refl =>
+    exact .refl
+  | head hr hrt a_ih =>
+    have hr' := hr.to_par_red
+    exact .trans (.single hr') a_ih
+
+theorem to_red (h : A ⇒ᵦ* B) : A ↠ᵦ B := by
+  induction h using head_induction_on with
+  | refl =>
+    exact .refl
+  | head hr hrt a_ih =>
+    have hr' := hr.to_red_star
+    exact .trans hr' a_ih
+
+end ReflTransGen
+
+end Relation

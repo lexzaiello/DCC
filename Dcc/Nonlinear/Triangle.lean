@@ -171,7 +171,7 @@ def Devel.literal_size (A x x' : Expr) (_h : Devel x x') (hlt : x.literal_size <
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 10000000 in
-theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' := by
+theorem ParRed.triangle (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' := by
   match heq : hr with
   | .point₁ heq hr₁ =>
     cases h_devel
@@ -188,7 +188,7 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
       have heq₃ : (A.set_points ⟨#[(A.set_points ⟨#[x'], heq_1 ▸ rfl⟩).points.get ⟨0, hlt⟩], heq_ar_trans⟩).point_arity = A.point_arity :=
         (lem_set_points₂_point_ar rfl heq_ar_trans).symm
       have hlt : literal_size (A.points.get ⟨0, h_ar_pos⟩) < literal_size A := point_literal_size_lt 0 h_ar_pos
-      have h := ParRed.point₁ (e := (A.set_points ⟨#[x'], heq_1 ▸ rfl⟩)) (heq.trans heq_1) (ParRed.diamond (heq₂ ▸ hr₁) (by assumption))
+      have h := ParRed.point₁ (e := (A.set_points ⟨#[x'], heq_1 ▸ rfl⟩)) (heq.trans heq_1) (ParRed.triangle (heq₂ ▸ hr₁) (by assumption))
       have heq₃ : ((A.set_points ⟨#[x'], heq_1 ▸ rfl⟩).set_points ⟨#[x'_1], (heq.trans heq_1).symm⟩) = A.set_points ⟨#[x'_1], heq_1.symm⟩ :=
         set_points_twice heq_1 rfl rfl
       exact (heq₃ ▸ h)
@@ -209,8 +209,8 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
       have hlt₁ : literal_size (A.points.get ⟨0, by rw [heq_1]; simp⟩) < literal_size A := point_literal_size_lt 0 (by rw [heq_1]; simp)
       have hlt₂ : literal_size (A.points.get ⟨1, by rw [heq_1]; simp⟩) < literal_size A := point_literal_size_lt 1 (by rw [heq_1]; simp)
       have h := ParRed.point₂ (e := (A.set_points ⟨#[x', y'], by simp [heq_1]⟩)) (by simp [heq, heq_1])
-        (ParRed.diamond (heq₂ ▸ hr₁) (by assumption))
-        (ParRed.diamond (heq₃ ▸ hr₂) (by assumption))
+        (ParRed.triangle (heq₂ ▸ hr₁) (by assumption))
+        (ParRed.triangle (heq₃ ▸ hr₂) (by assumption))
       have heq₅ : ((A.set_points ⟨#[x', y'], by simp [heq_1]⟩).set_points ⟨#[x'_1, y'_1], by simp [heq, heq_1]⟩) = A.set_points ⟨#[x'_1, y'_1], by simp [heq_1]⟩ := lem_set_points₂_eq heq_1
       exact (heq₅ ▸ h)
     any_goals (cases_arity)
@@ -231,9 +231,9 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
       have hlt₂ : literal_size (A.points.get ⟨1, by rw [heq_1]; simp⟩) < literal_size A := point_literal_size_lt 1 (by rw [heq_1]; simp)
       have hlt₃ : literal_size (A.points.get ⟨2, by rw [heq_1]; simp⟩) < literal_size A := point_literal_size_lt 2 (by rw [heq_1]; simp)
       have h := ParRed.point₃ (e := (A.set_points ⟨#[x', y', z'], heq_1 ▸ rfl⟩)) (by rw [heq, heq_1])
-        (ParRed.diamond (heq₂ ▸ hr₁) (by assumption))
-        (ParRed.diamond (heq₃ ▸ hr₂) (by assumption))
-        (ParRed.diamond (heq₄ ▸ hr₃) (by assumption))
+        (ParRed.triangle (heq₂ ▸ hr₁) (by assumption))
+        (ParRed.triangle (heq₃ ▸ hr₂) (by assumption))
+        (ParRed.triangle (heq₄ ▸ hr₃) (by assumption))
       have heq₅ : ((A.set_points ⟨#[x', y', z'], heq_1 ▸ rfl⟩).set_points ⟨#[x'_1, y'_1, z'_1], by rw [heq, heq_1]; rfl⟩) = A.set_points ⟨#[x'_1, y'_1, z'_1], by rw [heq_1]; rfl⟩ := lem_set_points₃_eq (by assumption)
       exact (heq₅ ▸ h)
     any_goals (cases_arity)
@@ -258,7 +258,7 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
       · have hlt₁ : literal_size x < literal_size A := by
           cases_lit_size [h]
         constructor
-        any_goals (exact ParRed.diamond (by assumption) (by assumption))
+        any_goals (exact ParRed.triangle (by assumption) (by assumption))
     case fstc =>
       expose_names
       cases hr₁
@@ -269,7 +269,7 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
             cases_lit_size [h]
           apply ParRed.fstc
           expose_names
-          any_goals (exact ParRed.diamond (by assumption) (by assumption))
+          any_goals (exact ParRed.triangle (by assumption) (by assumption))
     case sndc =>
       expose_names
       cases hr₁
@@ -280,7 +280,7 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
             cases_lit_size [h]
           apply ParRed.sndc
           expose_names
-          any_goals (exact ParRed.diamond (by assumption) (by assumption))
+          any_goals (exact ParRed.triangle (by assumption) (by assumption))
     case pair =>
       expose_names
       cases hr₁
@@ -291,13 +291,13 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
             cases_lit_size [h]
           have hlt₁ : literal_size (((β.pair M N).points.get ⟨0, by simp [point_arity]⟩).app x) < literal_size A := by
             cases_lit_size [h]
-          exact ParRed.diamond (.congr (by assumption) (by assumption)) (by assumption)
+          exact ParRed.triangle (.congr (by assumption) (by assumption)) (by assumption)
         · have hlt₂ : literal_size (((β.pair M N).points.get ⟨1, by simp [point_arity]⟩).app x) < literal_size A := by
             cases_lit_size [h]
-          exact ParRed.diamond (.congr (by assumption) (by assumption)) (by assumption)
+          exact ParRed.triangle (.congr (by assumption) (by assumption)) (by assumption)
         · have hlt₃ : literal_size (((β.pair M N).points.get ⟨2, by simp [point_arity]⟩).app x) < literal_size A := by
             cases_lit_size [h]
-          exact ParRed.diamond (.congr (by assumption) (by assumption)) (by assumption)
+          exact ParRed.triangle (.congr (by assumption) (by assumption)) (by assumption)
     case eql =>
       expose_names
       cases hr₁
@@ -311,8 +311,8 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
         have hlt₂ : x.literal_size < A.literal_size := by
           cases_lit_size [h]
         constructor
-        · exact ParRed.diamond (.congr (by assumption) (by assumption)) (by assumption)
-        · exact ParRed.diamond (by assumption) (by assumption)
+        · exact ParRed.triangle (.congr (by assumption) (by assumption)) (by assumption)
+        · exact ParRed.triangle (by assumption) (by assumption)
     case evalc =>
       expose_names
       cases hr₁
@@ -325,8 +325,8 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
           have hlt₂ : z.literal_size < A.literal_size := by
             cases_lit_size [h]
           constructor
-          · exact ParRed.diamond (.congr (by assumption) (by assumption)) (by assumption)
-          · exact ParRed.diamond (by assumption) (by assumption)
+          · exact ParRed.triangle (.congr (by assumption) (by assumption)) (by assumption)
+          · exact ParRed.triangle (by assumption) (by assumption)
     case eq_mk =>
       expose_names
       cases hr₁
@@ -340,13 +340,13 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
         constructor
         · have hlt : literal_size ((B_1.eq_mk.points.get ⟨0, by simp [point_arity]⟩).app x_1) < literal_size A := by
             cases_lit_size [h]
-          exact ParRed.diamond (.congr (by assumption) (by assumption)) (by assumption)
+          exact ParRed.triangle (.congr (by assumption) (by assumption)) (by assumption)
         · have hlt : literal_size y < literal_size A := by
             cases_lit_size [h]
-          exact ParRed.diamond (by assumption) (by assumption)
+          exact ParRed.triangle (by assumption) (by assumption)
         · have hlt : literal_size x < literal_size A := by
             cases_lit_size [h]
-          exact ParRed.diamond (by assumption) (by assumption)
+          exact ParRed.triangle (by assumption) (by assumption)
     case quot =>
       expose_names
       cases hr₁
@@ -354,7 +354,7 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
       constructor
       · have hlt : literal_size ((β.quot x_1).points.get ⟨1, by simp [point_arity]⟩) < literal_size A := by
           cases_lit_size [h]
-        exact ParRed.diamond (by assumption) (by assumption)
+        exact ParRed.triangle (by assumption) (by assumption)
     case ind_w =>
       cases_and_arity hr₁
       iterate 2 (cases_and_arity h_7)
@@ -366,11 +366,11 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
         try (have hlt₃ := Devel.literal_size A _ _ hdev.x2)
         try (have hlt₄ := Devel.literal_size A _ _ hdev.x3)
         try (have hlt₅ := Devel.literal_size A _ _ hdev.x4)) on (Devel _ _) with hdev
-      have ha := ParRed.diamond (by assumption) h_2
-      have hb := ParRed.diamond (by assumption) h_3
-      have hc := ParRed.diamond (by assumption) h_4
-      have hd := ParRed.diamond (by assumption) h_5
-      have he := ParRed.diamond (.point₃ (by simp [point_arity]) (by assumption) (by assumption) (by assumption)) h_6
+      have ha := ParRed.triangle (by assumption) h_2
+      have hb := ParRed.triangle (by assumption) h_3
+      have hc := ParRed.triangle (by assumption) h_4
+      have hd := ParRed.triangle (by assumption) h_5
+      have he := ParRed.triangle (.point₃ (by simp [point_arity]) (by assumption) (by assumption) (by assumption)) h_6
       apply ParRed.ind_w
       <;> assumption
     case ind_eq =>
@@ -389,10 +389,10 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
         have hlt₂ := Devel.literal_size A _ _ hdev.x1
         try (have hlt₃ := Devel.literal_size A _ _ hdev.x2)
         try (have hlt₄ := Devel.literal_size A _ _ hdev.x3)) on (Devel _ _) with hdev
-      have ha := ParRed.diamond (by assumption) h_2
-      have hb := ParRed.diamond (by assumption) h_3
-      have hc := ParRed.diamond (by assumption) h_4
-      have hd := ParRed.diamond (.congr (.congr (.point₁ rfl (by assumption)) (by assumption)) (by assumption)) h_5
+      have ha := ParRed.triangle (by assumption) h_2
+      have hb := ParRed.triangle (by assumption) h_3
+      have hc := ParRed.triangle (by assumption) h_4
+      have hd := ParRed.triangle (.congr (.congr (.point₁ rfl (by assumption)) (by assumption)) (by assumption)) h_5
       apply ParRed.ind_eq
       <;> assumption
     case ind_bool_false | ind_bool_true =>
@@ -408,7 +408,7 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
             cases_lit_size [h]
           have hlt₂ : literal_size (((motive.ind_bool x y).points.get ⟨1, by simp [point_arity]⟩).app env) < literal_size A := by
             cases_lit_size [h]
-          exact ParRed.diamond (.congr (by assumption) (by assumption)) (by assumption)
+          exact ParRed.triangle (.congr (by assumption) (by assumption)) (by assumption)
     case comp =>
       expose_names
       cases hr₁
@@ -416,10 +416,10 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
       constructor
       · have hlt : literal_size (((x_1.comp y).points.get ⟨1, by simp [point_arity]⟩).app x) < literal_size A := by
           cases_lit_size [h]
-        exact ParRed.diamond (.congr (by assumption) (by assumption)) (by assumption)
+        exact ParRed.triangle (.congr (by assumption) (by assumption)) (by assumption)
       · have hlt : literal_size ((x_1.comp y).points.get ⟨0, by simp [point_arity]⟩) < literal_size A := by
           cases_lit_size [h]
-        exact ParRed.diamond (by assumption) (by assumption)
+        exact ParRed.triangle (by assumption) (by assumption)
     case curr =>
       cases hr₁
       any_goals (cases_arity)
@@ -429,11 +429,11 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
       constructor
       · have hlt : literal_size ((α.curr β x_1).points.get ⟨2, by simp [point_arity]⟩) < literal_size A := by
           cases_lit_size [h]
-        exact ParRed.diamond (by assumption) (by assumption)
+        exact ParRed.triangle (by assumption) (by assumption)
       · expose_names
         have hlt : literal_size (β.mkc y x) < literal_size A := by
           cases_lit_size [h]
-        exact ParRed.diamond (.point₃ (e := (β.mkc y x)) rfl (by assumption) (by assumption) (by assumption)) (by assumption)
+        exact ParRed.triangle (.point₃ (e := (β.mkc y x)) rfl (by assumption) (by assumption) (by assumption)) (by assumption)
     case sigma =>
       expose_names
       cases hr₁
@@ -441,10 +441,10 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
       constructor
       · have hlt : literal_size (((B_1.sigma' C).points.get ⟨0, by simp [point_arity]⟩).app x) < literal_size A := by
           cases_lit_size [h]
-        exact ParRed.diamond (.congr (by assumption) (by assumption)) (by assumption)
+        exact ParRed.triangle (.congr (by assumption) (by assumption)) (by assumption)
       · have hlt : literal_size (((B_1.sigma' C).points.get ⟨1, by simp [point_arity]⟩).app x) < literal_size A := by
           cases_lit_size [h]
-        exact ParRed.diamond (.congr (by assumption) (by assumption)) (by assumption)
+        exact ParRed.triangle (.congr (by assumption) (by assumption)) (by assumption)
     case congr =>
       expose_names
       constructor
@@ -453,13 +453,13 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
           match heq : literal_size x with
           | .zero
           | .succ n => grind
-        exact ParRed.diamond (by assumption) (by assumption)
+        exact ParRed.triangle (by assumption) (by assumption)
       · have hlt : literal_size x < literal_size (f.app x) := by
           have f_pos := literal_size_pos (e := f)
           match heq : literal_size f with
           | .zero
           | .succ n => grind
-        exact ParRed.diamond (by assumption) (by assumption)
+        exact ParRed.triangle (by assumption) (by assumption)
     case point₁ | point₂ | point₃ => grind [point_arity]
   | .ind_w hr₁ hr₂ hr₃ hr₄ hr₅ =>
     cases h_devel
@@ -475,22 +475,22 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
       · constructor
         · constructor
           · expose_names
-            exact ParRed.diamond (by assumption) (by assumption)
+            exact ParRed.triangle (by assumption) (by assumption)
           · expose_names
-            exact ParRed.diamond (by assumption) (by assumption)
+            exact ParRed.triangle (by assumption) (by assumption)
         · expose_names
-          exact ParRed.diamond (by assumption) (by assumption)
+          exact ParRed.triangle (by assumption) (by assumption)
       · constructor
         · constructor
           · constructor
             · expose_names
-              exact ParRed.diamond (by assumption) (by assumption)
+              exact ParRed.triangle (by assumption) (by assumption)
             · expose_names
-              exact ParRed.diamond (by assumption) (by assumption)
+              exact ParRed.triangle (by assumption) (by assumption)
           · expose_names
-            exact ParRed.diamond (by assumption) (by assumption)
+            exact ParRed.triangle (by assumption) (by assumption)
         · expose_names
-          exact ParRed.diamond (by assumption) (by assumption)
+          exact ParRed.triangle (by assumption) (by assumption)
         · rfl
     any_goals (cases_arity)
     case congr hn => exact (hn (by constructor)).elim
@@ -508,7 +508,7 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
         try (have hlt₃ := Devel.literal_size A _ _ hdev.x2)
         try (have hlt₄ := Devel.literal_size A _ _ hdev.x3)) on (Devel _ _) with hdev
       constructor
-      any_goals (exact ParRed.diamond (by assumption) (by assumption))
+      any_goals (exact ParRed.triangle (by assumption) (by assumption))
       try (rfl)
   | .ind_eq hr₁ hr₂ hr₃ hr₄ =>
     cases h_devel
@@ -522,10 +522,10 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
         try (have hlt₃ := Devel.literal_size A _ _ hdev.x2)
         try (have hlt₄ := Devel.literal_size A _ _ hdev.x3)
         try (have hlt₅ := Devel.literal_size A _ _ hdev.x4)) on (Devel _ _) with hdev
-      have ha := ParRed.diamond (by assumption) h_2
-      have hb := ParRed.diamond (by assumption) h_3
-      have hc := ParRed.diamond (by assumption) h_4
-      have hd := ParRed.diamond (by assumption) h_5
+      have ha := ParRed.triangle (by assumption) h_2
+      have hb := ParRed.triangle (by assumption) h_3
+      have hc := ParRed.triangle (by assumption) h_4
+      have hd := ParRed.triangle (by assumption) h_5
       constructor
       · constructor
         · constructor
@@ -538,7 +538,7 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
     case congr hn => exact (hn (by constructor)).elim
     case _ =>
       do_matching (have hlt₁ := Devel.literal_size A _ _ hdev.x0) on (Devel _ _) with hdev
-      exact hr₁.diamond (by assumption)
+      exact hr₁.triangle (by assumption)
   | .ind_bool_true hr₁ | .ind_bool_false hr₁ =>
     cases h_devel
     any_goals (cases_arity)
@@ -546,7 +546,7 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
     case _ =>
       do_matching (have hlt₁ := Devel.literal_size A _ _ hdev.x0) on (Devel _ _) with hdev
       constructor
-      · exact ParRed.diamond (by assumption) (by assumption)
+      · exact ParRed.triangle (by assumption) (by assumption)
       · exact .refl
   | .pair hr₁ hr₂ hr₃ =>
     cases h_devel
@@ -560,13 +560,13 @@ theorem ParRed.diamond (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' :=
         try (have hlt₄ := Devel.literal_size A _ _ hdev.x3)
         try (have hlt₅ := Devel.literal_size A _ _ hdev.x4)) on (Devel _ _) with hdev
       constructor
-      any_goals (exact ParRed.diamond (by assumption) (by assumption))
+      any_goals (exact ParRed.triangle (by assumption) (by assumption))
       · apply ParRed.congr
-        <;> (exact ParRed.diamond (by assumption) (by assumption))
+        <;> (exact ParRed.triangle (by assumption) (by assumption))
       rfl
 termination_by (literal_size A, literal_size B)
 
-#check ParRed.diamond
+#check ParRed.triangle
 
 def is_redex (e : Expr) : Option (IsRedex e) :=
   open Dsl in match e with
@@ -755,7 +755,7 @@ theorem Devel.complete (h : Devel A B) : devel A =  ⟨B, h⟩ := by
       apply Option.eq_none_iff_forall_ne_some.mpr
       intro hh
       exact (h hh).elim
-    simp [heq]
+    simp
     split
     case h_1 heq' =>
       cases heq'.symm.trans heq
@@ -793,5 +793,13 @@ theorem Devel.complete (h : Devel A B) : devel A =  ⟨B, h⟩ := by
     rfl)
 
 #check Devel.complete
+
+instance : Decidable (Devel A B) :=
+  if heq : (devel A).fst = B then
+    .isTrue (heq ▸ (devel A).snd)
+  else
+    .isFalse (fun hh => by
+      have heq' := hh.complete
+      simp [heq'] at heq)
 
 end Expr

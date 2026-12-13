@@ -476,4 +476,7 @@ macro_rules
     | (simp [points, Vector.get, point_arity, set_points]; try (grind only [points, point_arity]); try rfl)
     | (simp_all [points, Vector.get, point_arity, set_points]; try (grind only [points, point_arity]); try rfl))
 
+macro "cases_arity" : tactic =>
+  `(tactic| casesm* point_arity _ = _)
+
 end Expr

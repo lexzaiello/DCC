@@ -603,82 +603,120 @@ macro "vars_decreasing" "[" tm:term,* "]" "in" in_e:term hwith:(tgt)? : tactic =
     | .some x =>
       match x with
       | `(tgt| with [$tgts,*]) =>
+        let lems : Lean.Syntax.TSepArray `Lean.Parser.Tactic.simpLemma "," := Lean.Syntax.TSepArray.mk <| ← tgts.getElems.mapM (fun (x : Lean.TSyntax `Lean.Parser.Tactic.elimTarget) => `(Lean.Parser.Tactic.simpLemma| $(⟨x⟩)))
         `(tactic| (
           try (let $h : Expr.literal_size $idt < Expr.literal_size $in_e := by cases_lit_size [$tgts,*])
-          try (have $h := point_literal_size_lt (n := $idt) (e := $in_e) (hlt := by cases_lit_size [$tgts,*]))))
+          try (have $h := point_literal_size_lt (n := $idt) (e := $in_e) (hlt := by first | (simp [$lems,*]; try grind) | cases_lit_size [$tgts,*]))))
       | x => Lean.Macro.throwErrorAt x "unsupported"
     | .none => `(tactic| (
       try (let $h : Expr.literal_size $idt < Expr.literal_size $in_e := by cases_lit_size *)
       try (have $h := point_literal_size_lt (n := $idt) (e := $in_e) (hlt := by cases_lit_size *)))))
   `(tactic| ($[$tacs:tactic]*))
 
-set_option maxHeartbeats 2000000 in
+open Dsl in
+inductive ViewNoPoints : Expr → Type
+  | hole   : ViewNoPoints (DCC (hole _n))
+  | subst  : ViewNoPoints (DCC (Subst _A _x))
+  | sort   : ViewNoPoints (DCC (Sort u))
+  | top    : ViewNoPoints (DCC 𝟙)
+  | bot    : ViewNoPoints (DCC 𝟘)
+  | tintro : ViewNoPoints (DCC ∗)
+  | bool   : ViewNoPoints (DCC 𝟚)
+  | true   : ViewNoPoints (DCC 𝟙₂)
+  | false  : ViewNoPoints (DCC 𝟘₂)
+  | app    : ViewNoPoints (DCC (f x))
+
+def view_no_points (e : Expr) (heq : point_arity e = 0) : ViewNoPoints e := by
+  cases e
+  any_goals cases_arity
+  any_goals (constructor)
+
+def ViewNoPoints.complete (h : ViewNoPoints e) : view_no_points e heq = h := by
+  cases h
+  <;> simp [view_no_points]
+
+set_option maxHeartbeats 200000000 in
 def devel (e : Expr) : Σ' (e' : Expr), Devel e e' :=
   open Dsl in match e.cases_point_arity' with
-  | .inl ⟨heq⟩ => by
-    cases heq₀ : e
-    case app f x  =>
+  | .inl ⟨heq⟩ =>
+    match e, view_no_points e heq with
+    | (DCC (hole _n)), .hole
+    | (DCC (Subst _A _x)), .subst
+    | (DCC (Sort u)), .sort
+    | (DCC 𝟙), .top
+    | (DCC 𝟘), .bot
+    | (DCC ∗), .tintro
+    | (DCC 𝟚), .bool
+    | (DCC 𝟙₂), .true
+    | (DCC 𝟘₂), .false => ⟨_, by constructor⟩
+    | DCC (f x), .app => by
       match heq : is_redex (DCC (f x)) with
       | .some h_redex =>
-        match heq : e, (heq₀ ▸ h_redex) with
-        | (DCC ((W.Rec B C motive) x e₀ ((W.Sup B₂ C₂) x₂ y f))), .ind_w =>
-          vars_decreasing [e₀, y, f, x₂, (DCC (W.Rec B C motive))] in e with [heq]
-          exact heq₀ ▸ ⟨_, .ind_w (devel _).2 (devel _).2 (devel _).2 (devel _).2 (devel _).2⟩
-        | (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃))), .ind_eq =>
-          vars_decreasing [case_refl, env, x, (DCC ((Refl B₂) env₂ x₃))] in e with [heq]
-          exact heq₀ ▸ ⟨_, .ind_eq (devel _).2 (devel _).2 (devel _).2 (devel _).2⟩
-        | (DCC? ((⟨,⟩β M N) x)), .pair =>
-          vars_decreasing [(DCC (β x)), (DCC (M x)), (DCC (N x))] in e with [heq]
-          exact heq₀ ▸ ⟨_, .pair (devel _).2 (devel _).2 (devel _).2⟩
-        | (DCC ((Eql B) x y)), .eql =>
-          vars_decreasing [(DCC (B x)), y] in e with [heq]
-          exact heq₀ ▸ ⟨_, .eql (devel _).2 (devel _).2⟩
-        | (DCC ((=' B) x y z)), .eq_mk =>
-          vars_decreasing [(DCC (B x)), y, z] in e with [heq]
-          exact heq₀ ▸ ⟨_, .eq_mk (devel _).2 (devel _).2 (devel _).2⟩
-        | (DCC? ((Eval _α _β x) (,__β y z))), .evalc =>
-          vars_decreasing [(DCC (x y)), z] in e with [heq]
-          exact heq₀ ▸ ⟨_, .evalc (devel _).2 (devel _).2⟩
-        | (DCC? ((𝟚.Rec motive x y) env 𝟙₂)), .ind_bool_true =>
-          vars_decreasing [(DCC (x env))] in e with [heq]
-          exact heq₀ ▸ ⟨_, .ind_bool_true (devel _).2⟩
-        | (DCC? ((𝟚.Rec motive x y) env 𝟘₂)), .ind_bool_false =>
-          vars_decreasing [(DCC (y env))] in e with [heq]
-          exact heq₀ ▸ ⟨_, .ind_bool_false (devel _).2⟩
-        | (DCC? ((`β x) y)), .quot =>
-          vars_decreasing [x] in e with [heq]
-          exact heq₀ ▸ ⟨_, .quot (devel _).2⟩
-        | (DCC? ((Id α) x)), .id =>
-          vars_decreasing [x] in e with [heq]
-          exact heq₀ ▸ ⟨_, .id (devel _).2⟩
+        match heq : (DCC (f x)), h_redex with
+        | (DCC ((W.Rec B C motive) x₀ e₀ ((W.Sup B₂ C₂) x₂ y f₀))), .ind_w =>
+          vars_decreasing [f, e₀, y, f₀, x₂, (DCC (W.Rec B C motive))] in (DCC (f x)) with [heq]
+          exact ⟨_, .ind_w (devel _).2 (devel _).2 (devel _).2 (devel _).2 (devel _).2⟩
+        | (DCC ((=.Rec B C case_refl) env x₀ x₂ ((Refl B₂) env₂ x₃))), .ind_eq =>
+          vars_decreasing [case_refl, env, x₀, (DCC ((Refl B₂) env₂ x₃))] in (DCC (f x)) with [heq]
+          exact ⟨_, .ind_eq (devel _).2 (devel _).2 (devel _).2 (devel _).2⟩
+        | (DCC? ((⟨,⟩β M N) x₀)), .pair =>
+          vars_decreasing [(DCC (β x₀)), (DCC (M x₀)), (DCC (N x₀))] in (DCC (f x)) with [heq]
+          exact ⟨_, .pair (devel _).2 (devel _).2 (devel _).2⟩
+        | (DCC ((Eql B) x₀ y)), .eql =>
+          vars_decreasing [(DCC (B x₀)), y] in (DCC (f x)) with [heq]
+          exact ⟨_, .eql (devel _).2 (devel _).2⟩
+        | (DCC ((=' B) x₀ y z)), .eq_mk =>
+          vars_decreasing [(DCC (B x₀)), y, z] in (DCC (f x)) with [heq]
+          exact ⟨_, .eq_mk (devel _).2 (devel _).2 (devel _).2⟩
+        | (DCC? ((Eval _α _β x₀) (,__β y z))), .evalc =>
+          vars_decreasing [(DCC (x₀ y)), z] in (DCC (f x)) with [heq]
+          exact ⟨_, .evalc (devel _).2 (devel _).2⟩
+        | (DCC? ((𝟚.Rec motive x₀ y) env 𝟙₂)), .ind_bool_true =>
+          vars_decreasing [(DCC (x₀ env))] in (DCC (f x)) with [heq]
+          exact ⟨_, .ind_bool_true (devel _).2⟩
+        | (DCC? ((𝟚.Rec motive x₀ y) env 𝟘₂)), .ind_bool_false =>
+          vars_decreasing [(DCC (y env))] in (DCC (f x)) with [heq]
+          exact ⟨_, .ind_bool_false (devel _).2⟩
+        | (DCC? ((`β x₀) y)), .quot =>
+          vars_decreasing [x₀] in (DCC (f x)) with [heq]
+          exact ⟨_, .quot (devel _).2⟩
+        | (DCC? ((Id α) x₀)), .id =>
+          vars_decreasing [x₀] in (DCC (f x)) with [heq]
+          exact ⟨_, .id (devel _).2⟩
         | (DCC? ((Fst _β) (,β a b))), .fstc =>
-          vars_decreasing [a] in e with [heq]
-          exact heq₀ ▸ ⟨_, .fstc (devel _).2⟩
+          vars_decreasing [a] in (DCC (f x)) with [heq]
+          exact ⟨_, .fstc (devel _).2⟩
         | (DCC? ((Snd _β) (,β a b))), .sndc =>
-          vars_decreasing [b] in e with [heq]
-          exact heq₀ ▸ ⟨_, .sndc (devel _).2⟩
-        | (DCC? ((∘ x y) z)), .comp =>
-          vars_decreasing [(DCC (y z)), x] in e with [heq]
-          exact heq₀ ▸ ⟨_, .comp (devel _).2 (devel _).2⟩
-        | (DCC? ((Λ α β x) y z)), .curr =>
-          vars_decreasing [x, (DCC (,β y z))] in e with [heq]
-          exact heq₀ ▸ ⟨_, .curr (devel _).2 (devel _).2⟩
-        | (DCC? ((Σ' B C) x)), .sigma =>
-          vars_decreasing [DCC (B x), DCC (C x)] in e with [heq]
-          exact heq₀ ▸ ⟨_, .sigma (devel _).2 (devel _).2⟩
+          vars_decreasing [b] in (DCC (f x)) with [heq]
+          exact ⟨_, .sndc (devel _).2⟩
+        | (DCC? ((∘ x₀ y) z)), .comp =>
+          vars_decreasing [(DCC (y z)), x₀] in (DCC (f x)) with [heq]
+          exact ⟨_, .comp (devel _).2 (devel _).2⟩
+        | (DCC? ((Λ α β x₀) y z)), .curr =>
+          vars_decreasing [x₀, (DCC (,β y z))] in (DCC (f x)) with [heq]
+          exact ⟨_, .curr (devel _).2 (devel _).2⟩
+        | (DCC? ((Σ' B C) x₀)), .sigma =>
+          vars_decreasing [DCC (B x₀), DCC (C x₀)] in (DCC (f x)) with [heq]
+          exact ⟨_, .sigma (devel _).2 (devel _).2⟩
       | .none =>
+        have hlt₁ : literal_size f < literal_size (DCC (f x)) := by
+          have x_pos := literal_size_pos (e := x)
+          match heq_x : literal_size x with
+          | .zero | .succ _n => grind
+        have hlt₂ : literal_size x < literal_size (DCC (f x)) := by
+          have f_pos := literal_size_pos (e := f)
+          match heq_f : literal_size f with
+          | .zero | .succ _n => grind
         have hn : IsRedex (DCC (f x)) → False := fun h => by simp_all [h.complete]
         exact ⟨_, .congr hn (devel _).2 (devel _).2⟩
-    any_goals (cases heq₀; cases_arity)
-    any_goals (exact ⟨_, by constructor⟩)
   | .inr (.inl ⟨heq⟩) => by
-    vars_decreasing [0] in e with [heq]
+    vars_decreasing [0] in e
     exact ⟨_, .point₁ heq (devel _).2⟩
   | .inr (.inr (.inl ⟨heq⟩)) => by
-    vars_decreasing [0, 1] in e with [heq]
+    vars_decreasing [0, 1] in e
     exact ⟨_, .point₂ heq (devel _).2 (devel _).2⟩
   | .inr (.inr (.inr (.inl ⟨heq⟩))) => by
-    vars_decreasing [0, 1, 2] in e with [heq]
+    vars_decreasing [0, 1, 2] in e
     exact ⟨_, .point₃ heq (devel _).2 (devel _).2 (devel _).2⟩
   | .inr (.inr (.inr (.inr ⟨heq⟩))) => by
     cases e

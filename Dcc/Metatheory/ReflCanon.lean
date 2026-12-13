@@ -202,7 +202,7 @@ theorem progress (ht : Judge e τ) : Value e ∨ (∃ e', RedAff e e') := by
 theorem preservation' (ht : Judge A t) (hr : Reduces A B) : Judge B t := by
   sorry
 
-theorem refl_ty_heq (h_t : Judge (DCC (refl(f_α) env x₀)) (DCC x = y)) : x = y := by
+theorem refl_ty_heq (h_t : Judge (DCC (Refl(f_α) env x₀)) (DCC x = y)) : x = y := by
   obtain ⟨a, b, c, d, e, h_t_refl_env, f, g, _, ⟨hr₁, hn₁, hr₂, hn₂⟩⟩ := h_t.invert rfl
   obtain ⟨i, j, k, l, n, m, o, p, r, q⟩ := h_t_refl_env.invert rfl
   cases m with
@@ -280,8 +280,8 @@ theorem comb_ty_not_eq (ht : Judge c (DCC (x = y))) (hv : IsRedComb c n) : False
 -- Probably somewhat easy to prove
 open Congruent in
 theorem eq_val_is_refl (ht : Judge e (DCC (x = y)))
-  (hv : Value e) : ∃ f_α env x' env'' x'', e = (DCC (refl(f_α) env x'))
-    ∧ Reduces e (DCC (refl(f_α) env'' x'')) := by
+  (hv : Value e) : ∃ f_α env x' env'' x'', e = (DCC (Refl(f_α) env x'))
+    ∧ Reduces e (DCC (Refl(f_α) env'' x'')) := by
   induction hv with
   | c_app h_c_f h_v_f h_v_x ih₁ ih₂ =>
     cases h_c_f with

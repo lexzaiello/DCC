@@ -1,5 +1,5 @@
 import Dcc.Red.Rel
-import Dcc.Red.RelationProp
+import Dcc.Relation
 import Mathlib.Tactic
 
 namespace Expr

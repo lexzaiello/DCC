@@ -4,7 +4,11 @@ namespace Dsl
 
 declare_syntax_cat gen_dcc
 
+scoped syntax "(W" gen_dcc+ ")"                              : gen_dcc
+scoped syntax "(W.Sup" gen_dcc+ ")"                          : gen_dcc
+scoped syntax "(W.Rec" gen_dcc+ ")"                          : gen_dcc
 scoped syntax "(Subst" gen_dcc+ ")"                          : gen_dcc
+scoped syntax "(=.Rec" gen_dcc+ ")"                          : gen_dcc
 scoped syntax "(𝟘.Rec" gen_dcc+ ")"                          : gen_dcc
 scoped syntax "(𝟚.Rec" gen_dcc+ ")"                          : gen_dcc
 scoped syntax "(⊥.Rec" gen_dcc+ ")"                          : gen_dcc
@@ -27,7 +31,7 @@ syntax "(Eval" gen_dcc+ ")"                                  : gen_dcc
 syntax "(Eval'" gen_dcc+ ")"                                 : gen_dcc
 syntax "(Eql" gen_dcc+ ")"                                   : gen_dcc
 syntax "(='" gen_dcc+ ")"                                    : gen_dcc
-syntax "(refl" gen_dcc+ ")"                                  : gen_dcc
+syntax "(Refl" gen_dcc+ ")"                                  : gen_dcc
 syntax "#(" term ")"                                         : gen_dcc
 syntax "𝟙"                                                   : gen_dcc
 syntax "∗"                                                   : gen_dcc
@@ -107,6 +111,14 @@ open Lean.Syntax in macro_rules
     return mkApp (← field ty "subst₂") #[← `(DCC[$ty:gen_dcc_loc] $A), ← `(DCC[$ty:gen_dcc_loc] $B), ← `(DCC[$ty:gen_dcc_loc] $x)]
   | `(DCC[$ty:gen_dcc_loc] (=$A:gen_dcc $x:gen_dcc $y:gen_dcc))                 => do
     return mkApp (← field ty "eq") #[← `(DCC[$ty:gen_dcc_loc] $A), ← `(DCC[$ty:gen_dcc_loc] $x), ← `(DCC[$ty:gen_dcc_loc] $y)]
+  | `(DCC[$ty:gen_dcc_loc] (W $B:gen_dcc $C:gen_dcc)) => do
+    return mkApp (← field ty "w") #[← `(DCC[$ty] $B), ← `(DCC[$ty] $C)]
+  | `(DCC[$ty:gen_dcc_loc] (W.Sup $B:gen_dcc $C:gen_dcc)) => do
+    return mkApp (← field ty "w_sup") #[← `(DCC[$ty] $B), ← `(DCC[$ty] $C)]
+  | `(DCC[$ty:gen_dcc_loc] (W.Rec $B:gen_dcc $C:gen_dcc $motive:gen_dcc)) => do
+    return mkApp (← field ty "ind_w") #[← `(DCC[$ty] $B), ← `(DCC[$ty] $C), ← `(DCC[$ty] $motive)]
+  | `(DCC[$ty:gen_dcc_loc] (=.Rec $B:gen_dcc $C:gen_dcc $case_refl:gen_dcc)) => do
+    return mkApp (← field ty "ind_eq") #[← `(DCC[$ty:gen_dcc_loc] $B), ← `(DCC[$ty:gen_dcc_loc] $C), ← `(DCC[$ty] $case_refl)]
   | `(DCC[$ty:gen_dcc_loc] (𝟚.Rec $motive:gen_dcc $case_true:gen_dcc $case_false:gen_dcc)) => do
     return mkApp (← field ty "ind_bool") #[← `(DCC[$ty:gen_dcc_loc] $motive), ← `(DCC[$ty:gen_dcc_loc] $case_true),  ← `(DCC[$ty:gen_dcc_loc] $case_false)]
   | `(DCC[$ty:gen_dcc_loc] (Bool.Rec $motive:gen_dcc $case_true:gen_dcc $case_false:gen_dcc)) => do
@@ -125,7 +137,7 @@ open Lean.Syntax in macro_rules
     return mkApp (← field ty "eql") #[← `(DCC[$ty:gen_dcc_loc] $f_α)]
   | `(DCC[$ty:gen_dcc_loc] (=' $f_α:gen_dcc))                        => do
     return mkApp (← field ty "eq_mk") #[← `(DCC[$ty:gen_dcc_loc] $f_α)]
-  | `(DCC[$ty:gen_dcc_loc] (refl$f_α:gen_dcc))                       => do
+  | `(DCC[$ty:gen_dcc_loc] (Refl$f_α:gen_dcc))                       => do
     return mkApp (← field ty "refl") #[← `(DCC[$ty:gen_dcc_loc] $f_α)]
   | `(DCC[$ty:gen_dcc_loc] ($f:gen_dcc $x:gen_dcc))                  => do
     return mkApp (← field ty "app") #[← `(DCC[$ty:gen_dcc_loc] $f:gen_dcc), ← `(DCC[$ty:gen_dcc_loc] $x:gen_dcc)]

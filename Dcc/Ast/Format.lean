@@ -19,7 +19,11 @@ def toFormat (e : Expr) (pretty : Bool := False) : Std.Format :=
   | DCC 𝟘₂ => "𝟘₂"
   | DCC 𝟚 => "𝟚"
   | DCC (: A x) => comb ":" [A.toFormat pretty, x.toFormat pretty]
+  | DCC (=.Rec B C case_refl) => comb "=.Rec" [B.toFormat pretty, C.toFormat pretty, case_refl.toFormat pretty]
   | DCC (Subst A x) => comb "Subst" [A.toFormat pretty, x.toFormat pretty]
+  | DCC (W B C) => comb "W" [B.toFormat pretty, C.toFormat pretty]
+  | DCC (W.Rec B C motive) => comb "W.Rec" [B.toFormat pretty, C.toFormat pretty, motive.toFormat pretty]
+  | DCC (W.Sup B C) => comb "W.Sup" [B.toFormat pretty, C.toFormat pretty]
   | DCC (Subst A B x) => comb "Subst" [A.toFormat pretty, B.toFormat pretty, x.toFormat pretty]
   | DCC (𝟚.Rec motive x y) => comb "𝟚.Rec" [motive.toFormat pretty, x.toFormat pretty, y.toFormat pretty]
   | DCC (𝟘.Rec motive) => comb "𝟘.Rec" [motive.toFormat pretty]
@@ -52,7 +56,7 @@ def toFormat (e : Expr) (pretty : Bool := False) : Std.Format :=
   | (DCC (= A x y))             => comb "=" [A.toFormat pretty, x.toFormat pretty, y.toFormat pretty]
   | (DCC (Eql f_α))            => comb "Eql" [f_α.toFormat pretty]
   | (DCC (=' f_α))            => comb "='" [f_α.toFormat pretty]
-  | (DCC (refl f_α))           => comb "refl" [f_α.toFormat pretty]
+  | (DCC (Refl f_α))           => comb "Refl" [f_α.toFormat pretty]
   | (DCC (∘ f g))               =>
     comb "∘" [f.toFormat pretty, g.toFormat pretty]
   | (DCC (f x))               =>

@@ -179,6 +179,6 @@ Id(Sort 1)
 
 #eval (DCC Id(Sort 2)).infer₂'
 #eval (DCC refl(Id(Sort 2))).infer₂'
-#eval (DCC (refl(Id(Sort 2)) &(Sort 1) &(Sort 0))).infer₂'
-#eval (DCC (refl(Id(Sort 2)))).infer₂'
+#eval (DCC (Refl(Id(Sort 2)) &(Sort 1) &(Sort 0))).infer₂'
+#eval (DCC (Refl(Id(Sort 2)))).infer₂'
 

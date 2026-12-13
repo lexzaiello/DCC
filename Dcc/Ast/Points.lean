@@ -13,7 +13,10 @@ namespace Expr
 @[inline, grind, dcc_size]
 def point_arity (e : Expr) : ℕ :=
   open Dsl in match e with
+  | DCC (W.Rec _B _C _motive) => 3
+  | DCC (W.Sup _B _C) | DCC (W _B _C) => 2
   | DCC (: _A _x) => 1
+  | DCC (=.Rec _B _C _case_refl) => 3
   | DCC? (Subst _A _x) => 0
   | DCC? (Subst _A _B _x) => 3
   | DCC? (? _x) => 1
@@ -28,7 +31,7 @@ def point_arity (e : Expr) : ℕ :=
   | DCC[.] (= _A _x _y) => 3
   | DCC[.] (Eql _α)  => 1
   | DCC[.] (=' _α)  => 1
-  | DCC[.] (refl _α) => 1
+  | DCC[.] (Refl _α) => 1
   | DCC[.] Sort _m => 0
   | DCC[.] (Σ_α _β) => 2
   | DCC[.] (Σ'_α _β) => 2
@@ -55,6 +58,9 @@ def point_arity (e : Expr) : ℕ :=
 @[aesop norm (rule_sets := [DccForceReduce]), grind, dcc_rel]
 def points (e : Expr) : Vector Expr (point_arity e) :=
   match e with
+  | DCC (W.Sup B C) | DCC (W B C) => ⟨#[B, C], by grind⟩
+  | DCC (W.Rec B C motive) => ⟨#[B, C, motive], by grind⟩
+  | DCC (=.Rec B C case_refl) => ⟨#[B, C, case_refl], by grind⟩
   | DCC (: A x) => ⟨#[x], by grind⟩
   | DCC? (Subst A x) => ⟨#[], by grind⟩
   | DCC? (Subst A B x) => ⟨#[A, B, x], by grind⟩
@@ -67,7 +73,7 @@ def points (e : Expr) : Vector Expr (point_arity e) :=
   | DCC[.] (= A x y) => ⟨#[A, x, y], by grind⟩
   | DCC[.] (Eql α)  => ⟨#[α], by grind⟩
   | DCC[.] (=' α)  => ⟨#[α], by grind⟩
-  | DCC[.] (refl α) => ⟨#[α], by grind⟩
+  | DCC[.] (Refl α) => ⟨#[α], by grind⟩
   | DCC[.] Sort _m => ⟨#[], by grind⟩
   | DCC[.] (Σ α β) => ⟨#[α, β], by grind⟩
   | DCC[.] (Σ' α β) => ⟨#[α, β], by grind⟩
@@ -94,6 +100,18 @@ def points (e : Expr) : Vector Expr (point_arity e) :=
 @[aesop norm (rule_sets := [DccForceReduce]), grind, dcc_reduce]
 def set_points (e : Expr) (points' : Vector Expr (point_arity e)) : Expr :=
   match e with
+  | DCC (W.Rec B C motive) =>
+    have heq : point_arity (DCC? (W.Rec B C motive)) = 3 := by grind
+    .ind_w points'[0] points'[1] points'[2]
+  | DCC (W B C) =>
+    have heq : point_arity (DCC? (W B C)) = 2 := by grind
+    .w points'[0] points'[1]
+  | DCC (W.Sup B C) =>
+    have heq : point_arity (DCC? (W.Sup B C)) = 2 := by grind
+    .w_sup points'[0] points'[1]
+  | DCC (=.Rec B C case_refl) =>
+    have heq : point_arity (DCC? (=.Rec B C case_refl)) = 3 := by grind
+    .ind_eq points'[0] points'[1] points'[2]
   | DCC (: A x) =>
     have heq : point_arity (DCC? (: A x)) = 1 := by grind
     .hint A points'[0]
@@ -127,8 +145,8 @@ def set_points (e : Expr) (points' : Vector Expr (point_arity e)) : Expr :=
   | DCC? (=' α)  =>
     have heq : point_arity (DCC? (=' α)) = 1 := by grind
     .eq_mk points'[0]
-  | DCC? (refl α) =>
-    have heq : point_arity (DCC? (refl α)) = 1 := by grind
+  | DCC? (Refl α) =>
+    have heq : point_arity (DCC? (Refl α)) = 1 := by grind
     .refl points'[0]
   | DCC? Sort m => .sort m
   | DCC? (Σ α β) =>
@@ -289,6 +307,9 @@ theorem set_same_point_comp {e x y : Expr} {p : Fin (point_arity e)} : set_point
 @[grind, dcc_size, aesop safe norm (rule_sets := [DccSize])]
 def max_hole (e : Expr) : ℕ :=
   match e with
+  | DCC (W.Sup B C) | DCC (W B C) => max B.max_hole C.max_hole
+  | DCC (W.Rec B C motive) => max B.max_hole (max C.max_hole motive.max_hole)
+  | DCC (=.Rec B C case_refl) => max B.max_hole (max C.max_hole case_refl.max_hole)
   | DCC (: _A x) => x.max_hole
   | DCC? (Subst _A _x) => 0
   | DCC? (Subst A B x) => max A.max_hole (max B.max_hole x.max_hole)
@@ -302,7 +323,7 @@ def max_hole (e : Expr) : ℕ :=
   | DCC? (= A x y) => max A.max_hole (max x.max_hole y.max_hole)
   | DCC? (=' B)  => B.max_hole
   | DCC? (Eql B)  => B.max_hole
-  | DCC? (refl B) => B.max_hole
+  | DCC? (Refl B) => B.max_hole
   | DCC? Sort _m => 0
   | DCC? (Σ B C) => max B.max_hole C.max_hole
   | DCC? (Σ' B C) => max B.max_hole C.max_hole
@@ -329,6 +350,9 @@ def max_hole (e : Expr) : ℕ :=
 @[grind, dcc_size, aesop safe norm (rule_sets := [DccSize])]
 def min_hole (e : Expr) : ℕ :=
   match e with
+  | DCC (W.Sup B C) | DCC (W B C) => min B.min_hole C.min_hole
+  | DCC (W.Rec B C motive) => min B.min_hole (min C.min_hole motive.min_hole)
+  | DCC (=.Rec B C case_refl) => min B.min_hole (min C.min_hole case_refl.min_hole)
   | DCC (: _A x) => x.min_hole
   | DCC? (Subst _A _x) => 0
   | DCC? (Subst A B x) => min A.min_hole (min B.min_hole x.min_hole)
@@ -342,7 +366,7 @@ def min_hole (e : Expr) : ℕ :=
   | DCC? (= A x y) => min A.min_hole (min x.min_hole y.min_hole)
   | DCC? (=' B)  => B.min_hole
   | DCC? (Eql B)  => B.min_hole
-  | DCC? (refl B) => B.min_hole
+  | DCC? (Refl B) => B.min_hole
   | DCC? Sort _m => 0
   | DCC? (Σ B C) => min B.min_hole C.min_hole
   | DCC? (Σ' B C) => min B.min_hole C.min_hole

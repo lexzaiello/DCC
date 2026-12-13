@@ -702,7 +702,7 @@ theorem Reduces.pi_shape (h : Reduces (DCC (Π(f_α, f_β) env)) τ) : ∃ f_β'
 
 --theorem Reduced.
 
-/-theorem Judge.refl_canon (h : Judge e τ) (heq : τ = DCC (x = x)) : ∃ f_α env, Reduces e (DCC (refl(f_α) env x)) := by
+/-theorem Judge.refl_canon (h : Judge e τ) (heq : τ = DCC (x = x)) : ∃ f_α env, Reduces e (DCC (Refl(f_α) env x)) := by
   induction h generalizing x with
   | app h_t_f h_r_α h_t_x h_r_τ ih₁ ih₂ =>
     cases h_t_f with
@@ -717,7 +717,7 @@ theorem Reduces.pi_shape (h : Reduces (DCC (Π(f_α, f_β) env)) τ) : ∃ f_β'
       | .inr h =>
         sorry-/
 
-/-theorem Judge.refl_canon (h : Judge e (DCC x = x)) : ∃ f_α env, Reduces e (DCC (refl(f_α) env x)) := by
+/-theorem Judge.refl_canon (h : Judge e (DCC x = x)) : ∃ f_α env, Reduces e (DCC (Refl(f_α) env x)) := by
   cases h with
   | app h_t_f h_r_α h_t_x h_r_τ =>
     match h_r_τ with
@@ -730,7 +730,7 @@ theorem Reduces.pi_shape (h : Reduces (DCC (Π(f_α, f_β) env)) τ) : ∃ f_β'
         
         sorry-/
 
-/-theorem Judge.refl_canon (h : Judge e (DCC x = x)) : ∃ f_α env, Reduces e (DCC (refl(f_α) env x)) := by
+/-theorem Judge.refl_canon (h : Judge e (DCC x = x)) : ∃ f_α env, Reduces e (DCC (Refl(f_α) env x)) := by
   induction e generalizing x with
   | refl =>
     cases h with
@@ -846,7 +846,7 @@ def is_canon_type (τ e : Expr) : Prop :=
     -- might need more conditions. ∃, ...
     | DCC Coup(_β) => True
     | _ => False
-  | DCC (x = y) => ∃ f_α env, x = y ∧ e = (DCC (refl(f_α) env x))
+  | DCC (x = y) => ∃ f_α env, x = y ∧ e = (DCC (Refl(f_α) env x))
   | DCC ⊤ => e = DCC ∗
   | DCC Coup(f_β) =>
     ∃ x y t_y, e = DCC ⟦f_β⟧(x, y) ∧ Judge y t_y ∧ Reduces (DCC (f_β x)) t_y
@@ -947,7 +947,7 @@ theorem canon_elim_eq (ht : is_canon_type (DCC x = y) e) : x = y := by
       
       sorry-/
 
-/-theorem refl_canon (ht : Judge e (DCC (=(f_α) env x x))) : Reduces e (DCC (refl(f_α) env x)) := by
+/-theorem refl_canon (ht : Judge e (DCC (=(f_α) env x x))) : Reduces e (DCC (Refl(f_α) env x)) := by
   cases ht with
   | app _ _ _ hr =>
     
@@ -1282,7 +1282,7 @@ end EqFn
 
 open Reduces in theorem Judge.eq_fun (ht : Judge e (DCC (Π(f_α, f_β) (x = y)))) : x = y
 
-open Reduces in theorem Judge.refl_eq (ht : Judge e (DCC (Π(f_α, f_β) (x = y)))) : ∃ f_env env, Reduces e (DCC (refl(f_env) env x)) := by
+open Reduces in theorem Judge.refl_eq (ht : Judge e (DCC (Π(f_α, f_β) (x = y)))) : ∃ f_env env, Reduces e (DCC (Refl(f_env) env x)) := by
   induction e generalizing f_α f_β x y with
   | app =>
     cases ht with

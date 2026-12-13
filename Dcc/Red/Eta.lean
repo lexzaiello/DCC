@@ -1,7 +1,7 @@
 import Dcc.Ast
 import Dcc.Red.Size
 import Dcc.Ast.Points
-import Dcc.Red.RelationProp
+import Dcc.Relation
 import Mathlib.Tactic
 
 namespace Expr

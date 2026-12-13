@@ -73,8 +73,8 @@ A normal form is either:
 inductive Value : Expr → Type
   | pi₁    : Value f_α → Value f_β → Value (DCC Π(f_α, f_β))
   | pi₂    : Value f_α → Value f_β → Value env → Value (DCC (Π(f_α, f_β) env))
-  | refl₁  : Value env → Value (DCC (refl(f_α) env))
-  | refl₂  : Value env → Value x → Value (DCC (refl(f_α) env x))
+  | refl₁  : Value env → Value (DCC (Refl(f_α) env))
+  | refl₂  : Value env → Value x → Value (DCC (Refl(f_α) env x))
   | coup   : Value f_β → Value (DCC Coup(f_β))
   | eq     : Value x → Value y → Value (DCC x = y)
   | comb   : IsRedComb c m → Value c

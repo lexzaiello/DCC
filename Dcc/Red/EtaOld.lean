@@ -1,6 +1,6 @@
 import Dcc.Ast
 import Dcc.Ast.Points
-import Dcc.Red.RelationProp
+import Dcc.Relation
 import Mathlib.Tactic.IntervalCases
 
 namespace Expr
@@ -21,7 +21,7 @@ def eta_size (e : Expr) : ℕ :=
   | DCC (𝟘.Rec motive) => motive.eta_size + 1
   | DCC (Eql α)  => α.eta_size + 2
   | DCC (=' α)  => α.eta_size + 2
-  | DCC (refl α) => α.eta_size + 1
+  | DCC (Refl α) => α.eta_size + 1
   | DCC Sort _m => 1
   | DCC (Σ α β) => α.eta_size + β.eta_size + 1
   | DCC (Σ' α β) => α.eta_size + β.eta_size + 1

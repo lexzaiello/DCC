@@ -4,6 +4,12 @@ import Dcc.Attrs
 import Mathlib.Logic.Relation
 import Mathlib.Tactic.IntervalCases
 
+#check Eq.rec
+
+/-
+((=.Rec B C) env case_refl ((refl B) env₂ x)) = x
+-/
+
 namespace Expr
 
 namespace Nonlinear
@@ -14,6 +20,7 @@ inductive Red : Expr → Expr → Prop
 /-
 Core reductions:
 -/
+  | ind_eq         : Red (DCC ((=.Rec B C) env x x ((refl B₂) env₂ x))) x
   | eql            : Red (DCC ((Eql B) x y)) (DCC (= (B x) y y))
   | eq_mk          : Red (DCC ((=' B) x y z)) (DCC (= (B x) y z))
   | pair           : Red (DCC? ((⟨,⟩β M N) x)) (DCC? (,(β x) (M x) (N x (M x))))
@@ -217,7 +224,7 @@ theorem point₂' (hr : Relation.ReflTransGen Red ((points e).get ⟨n, h⟩) p'
     simp [heq] at hr'
     exact .single hr'
 
-set_option maxHeartbeats 100000000000 in
+set_option maxHeartbeats 2000000 in
 theorem point₂'_refl (hr₁ : Relation.ReflGen Red ((points e).get ⟨n, hlt₁⟩) x') (hr₂ : Relation.ReflGen Red ((points e).get ⟨m + n.succ, hlt₂⟩) y') : Relation.ReflGen Red e (e.set_points (((points e).set n x').set (m + n.succ) y')) := by
   induction hr₁ with
   | refl =>
@@ -297,7 +304,7 @@ theorem point₂'_refl (hr₁ : Relation.ReflGen Red ((points e).get ⟨n, hlt�
     | single hr₂ =>
       exact .single (.point₂ n m hlt₁ hlt₂ hr hr₂)
 
-set_option maxHeartbeats 100000000000 in
+set_option maxHeartbeats 200000000 in
 theorem point₃'_refl
   (hr₁ : Relation.ReflGen Red ((points e).get ⟨n, hlt₁⟩) x')
   (hr₂ : Relation.ReflGen Red ((points e).get ⟨m + n.succ, hlt₂⟩) y')
@@ -651,7 +658,7 @@ theorem point₃'_refl
       | single hr₃ =>
         exact .single (.point₃ n m o hlt₁ hlt₂ hlt₃ hr hr₂ hr₃)
 
-set_option maxHeartbeats 100000000000 in
+set_option maxHeartbeats 200000 in
 theorem mk_point' {x y e : Expr} (hr : Relation.ReflTransGen Red x y) (hn : n < point_arity e := by point_arity) (heq : (points e)[(Fin.mk n hn)] = x := by first | rfl | grind | (dcc_simp; rfl)) : Relation.ReflTransGen Red e (e.set_points ((points e).set n y)) := by
   match hr.cases_head with
   | .inl h =>
@@ -666,7 +673,7 @@ theorem mk_point' {x y e : Expr} (hr : Relation.ReflTransGen Red x y) (hn : n < 
 
 theorem mk_point'' {x y e : Expr} (n : ℕ) (hr : Red x y := by assumption) (hn : n < point_arity e := by point_arity) (heq : (points e)[(Fin.mk n hn)] = x := by first | rfl | grind | (dcc_simp; rfl)) : Relation.ReflTransGen Red e (e.set_points ((points e).set n y)) := mk_point' (.single hr)
 
-set_option maxHeartbeats 100000000000 in
+set_option maxHeartbeats 200000 in
 theorem mk_point'_refl {x y e : Expr} (hr : Relation.ReflGen Red x y) (hn : n < point_arity e := by point_arity) (heq : (points e)[(Fin.mk n hn)] = x := by first | rfl | grind | (dcc_simp; rfl)) : Relation.ReflGen Red e (e.set_points ((points e).set n y)) := by
   match hr with
   | .refl =>
@@ -680,7 +687,7 @@ theorem mk_point'_refl {x y e : Expr} (hr : Relation.ReflGen Red x y) (hn : n < 
 
 theorem mk_point''_refl {x y e : Expr} (n : ℕ) (hr : Red x y := by assumption) (hn : n < point_arity e := by point_arity) (heq : (points e)[(Fin.mk n hn)] = x := by first | rfl | grind | (dcc_simp; rfl)) : Relation.ReflGen Red e (e.set_points ((points e).set n y)) := mk_point'_refl (.single hr)
 
-set_option maxHeartbeats 100000000000 in
+set_option maxHeartbeats 200000 in
 theorem mk_point₂_refl
   {x y e : Expr}
   (hr₁ : Relation.ReflGen Red x x')
@@ -705,7 +712,7 @@ theorem mk_point₂'_refl
   (heq₂ : (points e)[(Fin.mk (m + n.succ) hlt₂)] = y := by first | rfl | grind | (dcc_simp; rfl)) :
     Relation.ReflGen Red e (e.set_points (((points e).set n x').set (m + n.succ) y')) := mk_point₂_refl (.single hr₁) (.single hr₂)
 
-set_option maxHeartbeats 100000000000 in
+set_option maxHeartbeats 200000 in
 theorem mk_point₃_refl
   {x y z e : Expr}
   (hr₁ : Relation.ReflGen Red x x')
@@ -737,109 +744,93 @@ theorem mk_point₃'_refl
     Relation.ReflGen Red e (e.set_points ((((points e).set n x').set (m + n.succ) y').set (o + (m + n.succ).succ) z')) :=
   mk_point₃_refl (.single hr₁) (.single hr₂) (.single hr₃)
 
-/-set_option linter.unusedSimpArgs false in
-set_option maxHeartbeats 2000000 in
-theorem Red.conf_point (h₁ : Red ((points e).get ⟨n, hn⟩) p') (h₂ : Red e C)
-  (h : ∀ {C : Expr}, Red (e.points.get ⟨n, hn⟩) C → ∃ D, Relation.ReflTransGen Red p' D ∧ Relation.ReflTransGen Red C D) :
-  ∃ D, Relation.ReflTransGen Red (e.set_points ((points e).set n p')) D ∧ Relation.ReflTransGen Red C D := by
-  match cases_point_arity e with
-  | .inl heq =>
-    cases e
-    any_goals (grind only [points, point_arity])
-  | .inr (.inl heq) =>
-    cases e
-    any_goals (grind only [points, point_arity])
-    any_goals (
-      match n with
-      | 0 =>
-        match h₂ with
-        | .point 0 hn hr =>
-          have ⟨_, h₁, h₂⟩ := h hr
-          exact ⟨_, mk_point' h₁ (n := 0), mk_point' h₂ (n := 0)⟩)
-  | .inr (.inr (.inl heq)) =>
-    cases e
-    any_goals (grind only [points, point_arity])
-    any_goals (
-      match n with
-      | 0 =>
-        match h₂ with
-        | .point 0 hn hr =>
-          have ⟨_, h₁, h₂⟩ := h hr
-          refine ⟨_, mk_point' h₁ (n := 0) (hn := ?_) (heq := ?_), mk_point' h₂ (n := 0) (hn := ?_) (heq := ?_)⟩
-          · simp [point_arity, set_points]
-          · simp [set_points, points]; rfl
-          · simp [point_arity, set_points]
-          · simp [set_points, points]; rfl
-        | .point 1 hn hr =>
-          simp [points, set_points]
-          exact ⟨_, .single (.point 1 (by simp [point_arity]) hr), .single (.point 0 (by simp [point_arity]) h₁)⟩
-      | 1 =>
-        match h₂ with
-        | .point 1 hn hr =>
-          have ⟨_, h₁, h₂⟩ := h hr
-          refine ⟨_, mk_point' h₁ (n := 1) (hn := ?_) (heq := ?_), mk_point' h₂ (n := 1) (hn := ?_) (heq := ?_)⟩
-          · simp [point_arity, set_points]
-          · simp [set_points, points]; rfl
-          · simp [point_arity, set_points]
-          · simp [set_points, points]; rfl
-        | .point 0 hn hr =>
-          simp [points, set_points]
-          exact ⟨_, .single (.point 0 (by simp [point_arity]) hr), .single (.point 1 (by simp [point_arity]) h₁)⟩)
-  | .inr (.inr (.inr (.inl heq))) =>
-    cases e
-    any_goals (grind only [points, point_arity])
-    any_goals (
-      match n with
-      | 0 =>
-        match h₂ with
-        | .point 0 hn hr =>
-          have ⟨_, h₁, h₂⟩ := h hr
-          refine ⟨_, mk_point' h₁ (n := 0) (hn := ?_) (heq := ?_), mk_point' h₂ (n := 0) (hn := ?_) (heq := ?_)⟩
-          · simp [point_arity, set_points]
-          · simp [set_points, points]; rfl
-          · simp [point_arity, set_points]
-          · simp [set_points, points]; rfl
-        | .point 1 hn hr =>
-          simp [points, set_points]
-          exact ⟨_, .single (.point 1 (by simp [point_arity]) hr), .single (.point 0 (by simp [point_arity]) h₁)⟩
-        | .point 2 hn hr =>
-          simp [points, set_points]
-          exact ⟨_, .single (.point 2 (by simp [point_arity]) hr), .single (.point 0 (by simp [point_arity]) h₁)⟩
-      | 1 =>
-        match h₂ with
-        | .point 1 hn hr =>
-          have ⟨_, h₁, h₂⟩ := h hr
-          refine ⟨_, mk_point' h₁ (n := 1) (hn := ?_) (heq := ?_), mk_point' h₂ (n := 1) (hn := ?_) (heq := ?_)⟩
-          · simp [point_arity, set_points]
-          · simp [set_points, points]; rfl
-          · simp [point_arity, set_points]
-          · simp [set_points, points]; rfl
-        | .point 0 hn hr =>
-          simp [points, set_points]
-          exact ⟨_, .single (.point 0 (by simp [point_arity]) hr), .single (.point 1 (by simp [point_arity]) h₁)⟩
-        | .point 2 hn hr =>
-          simp [points, set_points]
-          exact ⟨_, .single (.point 2 (by simp [point_arity]) hr), .single (.point 1 (by simp [point_arity]) h₁)⟩
-      | 2 =>
-        match h₂ with
-        | .point 2 hn hr =>
-          have ⟨_, h₁, h₂⟩ := h hr
-          refine ⟨_, mk_point' h₁ (n := 2) (hn := ?_) (heq := ?_), mk_point' h₂ (n := 2) (hn := ?_) (heq := ?_)⟩
-          · simp [point_arity, set_points]
-          · simp [set_points, points]; rfl
-          · simp [point_arity, set_points]
-          · simp [set_points, points]; rfl
-        | .point 0 hn hr =>
-          simp [points, set_points]
-          exact ⟨_, .single (.point 0 (by simp [point_arity]) hr), .single (.point 2 (by simp [point_arity]) h₁)⟩
-        | .point 1 hn hr =>
-          simp [points, set_points]
-          exact ⟨_, .single (.point 1 (by simp [point_arity]) hr), .single (.point 2 (by simp [point_arity]) h₁)⟩)
-  | .inr (.inr (.inr (.inr heq))) =>
-    cases e
-    any_goals (grind only [points, point_arity])-/
-
 abbrev Red.StrictDiamond (B C D : Expr) := Relation.ReflGen Red B D ∧ Relation.ReflGen Red C D
+
+/-
+Messages here:
+1069:47:
+unsolved goals
+case point₃
+A B e x' y' z' : Expr
+n m o : ℕ
+h₁ : n < e.point_arity
+h₂ : m + n.succ < e.point_arity
+h₃ : o + (m + n.succ).succ < e.point_arity
+a² : Red (e.points.get ⟨n, h₁⟩) x'
+a¹ : Red (e.points.get ⟨m + n.succ, h₂⟩) y'
+a : Red (e.points.get ⟨o + (m + n.succ).succ, h₃⟩) z'
+a_ih² : ∀ {C : Expr}, Red (e.points.get ⟨n, h₁⟩) C → ∃ D, StrictDiamond x' C D
+a_ih¹ : ∀ {C : Expr}, Red (e.points.get ⟨m + n.succ, h₂⟩) C → ∃ D, StrictDiamond y' C D
+a_ih : ∀ {C : Expr}, Red (e.points.get ⟨o + (m + n.succ).succ, h₃⟩) C → ∃ D, StrictDiamond z' C D
+C : Expr
+h₂ : Red e C
+⊢ ∃ D,
+    StrictDiamond
+      (e.set_points (((e.points.set n x' h₁).set (m + n.succ) y' h₂).set (o + (m + n.succ).succ) z' h₃)) C
+      D
+-/
+set_option maxHeartbeats 2000000 in
+theorem Red.conf_point₃_strict
+  (h₁  : n < e.point_arity)
+  (h₂  : m + n.succ < e.point_arity)
+  (h₃  : o + (m + n.succ).succ < e.point_arity)
+  (hr₁ : Red (e.points.get ⟨n, h₁⟩) x')
+  (hr₂ : Red (e.points.get ⟨m + n.succ, h₂⟩) y')
+  (hr₃ : Red (e.points.get ⟨o + (m + n.succ).succ, h₃⟩) z')
+  (ih₁ : ∀ {C : Expr}, Red (e.points.get ⟨n, h₁⟩) C → ∃ D, StrictDiamond x' C D)
+  (ih₂ : ∀ {C : Expr}, Red (e.points.get ⟨m + n.succ, h₂⟩) C → ∃ D, StrictDiamond y' C D)
+  (ih₃ : ∀ {C : Expr}, Red (e.points.get ⟨o + (m + n.succ).succ, h₃⟩) C → ∃ D, StrictDiamond z' C D)
+  (hr₄ : Red e C) : ∃ D, StrictDiamond (e.set_points (((e.points.set n x' h₁).set (m + n.succ) y' h₂).set (o + (m + n.succ).succ) z' h₃)) C D := by
+  match e.cases_point_arity with
+  | .inl heq
+  | .inr (.inl heq)
+  | .inr (.inr (.inl heq)) => grind
+  | .inr (.inr (.inr (.inl heq))) =>
+    have heq₁ : n = 0 := by grind
+    have heq₂ : m = 0 := by grind
+    have heq₃ : o = 0 := by grind
+    cases heq₁
+    cases heq₂
+    cases heq₃
+    cases e
+    any_goals (grind [point_arity])
+    any_goals (
+      match hr₄ with
+      | .point 0 hn hr =>
+        have ⟨_, h₁, h₂⟩ := ih₁ hr
+        dcc_simp
+        exact ⟨_, mk_point₃_refl h₁ .refl .refl (n := 0) (m := 0) (o := 0), mk_point₃_refl h₂ (.single hr₂) (.single hr₃) (n := 0) (m := 0) (o := 0)⟩
+      | .point 1 hn hr =>
+        dcc_simp
+        have ⟨_, h₁, h₂⟩ := ih₂ hr
+        exact ⟨_, mk_point₃_refl .refl h₁ .refl (n := 0) (m := 0) (o := 0), mk_point₃_refl (.single hr₁) h₂ (.single hr₃) (n := 0) (m := 0) (o := 0)⟩
+      | .point 2 hn hr =>
+        dcc_simp
+        have ⟨_, h₁, h₂⟩ := ih₃ hr
+        exact ⟨_, mk_point₃_refl .refl .refl h₁ (n := 0) (m := 0) (o := 0), mk_point₃_refl (.single hr₁) (.single hr₂) h₂ (n := 0) (m := 0) (o := 0)⟩
+      | .point₂ 0 0 hn₁ hn₂ hra hrb =>
+        dcc_simp
+        have ⟨_, h₁, h₂⟩ := ih₁ hra
+        have ⟨_, h₃, h₄⟩ := ih₂ hrb
+        exact ⟨_, mk_point₃_refl h₁ h₃ .refl (n := 0) (m := 0) (o := 0), mk_point₃_refl h₂ h₄ (.single hr₃) (n := 0) (m := 0) (o := 0)⟩
+      | .point₂ 0 1 hn₁ hn₂ hra hrb =>
+        dcc_simp
+        have ⟨_, h₁, h₂⟩ := ih₁ hra
+        have ⟨_, h₃, h₄⟩ := ih₃ hrb
+        exact ⟨_, mk_point₃_refl h₁ .refl h₃ (n := 0) (m := 0) (o := 0), mk_point₃_refl h₂ (.single hr₂) h₄ (n := 0) (m := 0) (o := 0)⟩
+      | .point₂ 1 0 hn₁ hn₂ hra hrb =>
+        dcc_simp
+        have ⟨_, h₁, h₂⟩ := ih₂ hra
+        have ⟨_, h₃, h₄⟩ := ih₃ hrb
+        exact ⟨_, mk_point₃_refl .refl h₁ h₃ (n := 0) (m := 0) (o := 0), mk_point₃_refl (.single hr₁) h₂ h₄ (n := 0) (m := 0) (o := 0)⟩
+      | .point₃ 0 0 0 hn₁ hn₂ hn₃ hra hrb hrc =>
+        dcc_simp
+        have ⟨_, h₁, h₂⟩ := ih₁ hra
+        have ⟨_, h₃, h₄⟩ := ih₂ hrb
+        have ⟨_, h₅, h₆⟩ := ih₃ hrc
+        exact ⟨_, mk_point₃_refl h₁ h₃ h₅ (n := 0) (m := 0) (o := 0), mk_point₃_refl h₂ h₄ h₆ (n := 0) (m := 0) (o := 0)⟩)
+  | .inr (.inr (.inr (.inr heq))) =>
+    cases e <;> grind [point_arity]
 
 set_option linter.unusedSimpArgs false in
 set_option maxHeartbeats 2000000 in
@@ -998,325 +989,534 @@ theorem Red.conf_point_strict
     cases e
     any_goals (grind only [points, point_arity])
 
-/-set_option maxHeartbeats 10000000000 in
-@[dcc_reduce, aesop safe apply (rule_sets := [DccReduce])]
-theorem Red.conf (h₁ : Red A B) (h₂ : Red A C) : ∃ D, Relation.ReflTransGen Red B D ∧ Relation.ReflTransGen Red C D := by
-  induction h₁ generalizing C
-  -- Inner congruences:
-  case point h => exact conf_point (by assumption) h₂ h
-  /-case unif_refl =>
-    exact conf_unif_refl h₂-/
-  /-case unif_bot_sort =>
-    exact conf_unif_bot_sort h₂
-  case unif_bot_prop =>
-    exact conf_unif_bot_prop h₂-/
-  case ind_bool_true =>
-    match h₂ with
-    | .ind_bool_true => exact ⟨_, .refl, .refl⟩
-    | .congrFun (.congrFun (.point 0 hn h)) =>
-      exact ⟨_, .refl, .single (by constructor)⟩
-    | .congrFun (.congrFun (.point 1 hn h)) =>
-      exact ⟨_, .single (.congrFun (.congrFun h)), .single (by constructor)⟩
-    | .congrFun (.congrFun (.point 2 hn h)) =>
-      exact ⟨_, .refl, .single (by constructor)⟩
-    | .congrFun (.congrArg h) =>
-      exact ⟨_, .single (.congrFun (.congrArg h)), .single (by constructor)⟩
-    | .congrArg h => nomatch h
-  case ind_bool_false =>
-    match h₂ with
-    | .ind_bool_false => exact ⟨_, .refl, .refl⟩
-    | .congrFun (.congrFun (.point 0 hn h)) =>
-      exact ⟨_, .refl, .single (by constructor)⟩
-    | .congrFun (.congrFun (.point 1 hn h)) =>
-      exact ⟨_, .refl, .single (by constructor)⟩
-    | .congrFun (.congrFun (.point 2 hn h)) =>
-      exact ⟨_, .single (.congrFun (.congrFun h)), .single (by constructor)⟩
-    | .congrFun (.congrArg h) =>
-      exact ⟨_, .single (.congrFun (.congrArg h)), .single (by constructor)⟩
-    | .congrArg h => nomatch h
+/-
+A B e x' y' : Expr
+n m : ℕ
+h₁ : n < e.point_arity
+h₂_1 : m + n.succ < e.point_arity
+h : Red (e.points.get ⟨n, h₁⟩) x'
+h_1 : Red (e.points.get ⟨m + n.succ, h₂_1⟩) y'
+a_ih : ∀ {C : Expr}, Red (e.points.get ⟨n, h₁⟩) C → ∃ D, StrictDiamond x' C D
+a_ih_1 : ∀ {C : Expr}, Red (e.points.get ⟨m + n.succ, h₂_1⟩) C → ∃ D, StrictDiamond y' C D
+C : Expr
+h₂ : Red e C
+⊢ ∃ D, StrictDiamond (e.set_points ((e.points.set n x' h₁).set (m + n.succ) y' h₂_1)) C D
+-/
+
+set_option maxHeartbeats 2000000 in
+theorem Red.conf_point₂_strict
+  (hr₁ : Red ((points e).get ⟨n, h₁⟩) x')
+  (hr₂ : Red ((points e).get ⟨m + n.succ, h₂⟩) y')
+  (ih₁ : ∀ {C : Expr}, Red (e.points.get ⟨n, h₁⟩) C → ∃ D, StrictDiamond x' C D)
+  (ih₂ : ∀ {C : Expr}, Red (e.points.get ⟨m + n.succ, h₂⟩) C → ∃ D, StrictDiamond y' C D)
+  (hr₃ : Red e C) : ∃ D, StrictDiamond (e.set_points ((e.points.set n x' h₁).set (m + n.succ) y' h₂_1)) C D := by
+  match e.cases_point_arity with
+  | .inl heq
+  | .inr (.inl heq) => grind
+  | .inr (.inr (.inl heq)) =>
+    have heq_n : n = 0 := by grind
+    have heq_m : m = 0 := by grind
+    cases e
+    any_goals (grind [point_arity])
+    any_goals (
+      match hr₃ with
+      | .point 0 hn h =>
+        cases heq_n; cases heq_m
+        have ⟨_, h₁, h₂⟩ := ih₁ h
+        dcc_simp
+        exact ⟨_, mk_point₂_refl (n := 0) (m := 0) h₁ .refl, mk_point₂_refl (n := 0) (m := 0) h₂ (.single hr₂)⟩
+      | .point 1 hn h =>
+        cases heq_n; cases heq_m
+        have ⟨_, h₁, h₂⟩ := ih₂ h
+        dcc_simp
+        exact ⟨_, mk_point₂_refl (n := 0) (m := 0) .refl h₁, mk_point₂_refl (n := 0) (m := 0) (.single hr₁) h₂⟩
+      | .point₂ 0 0 hn₁ hn₂ hr₃ hr₄ =>
+        cases heq_n; cases heq_m
+        have ⟨_, h₁, h₂⟩ := ih₁ hr₃
+        have ⟨_, h₃, h₄⟩ := ih₂ hr₄
+        dcc_simp
+        exact ⟨_, mk_point₂_refl (n := 0) (m := 0) h₁ h₃, mk_point₂_refl (n := 0) (m := 0) h₂ h₄⟩)
+  | .inr (.inr (.inr (.inl heq))) =>
+    match heq_n : n with
+    | 0 =>
+      cases heq_n
+      match heq_m : m with
+      | 0 =>
+        cases heq_m
+        cases e
+        any_goals (grind [point_arity])
+        any_goals (
+          match hr₃ with
+          | .point 0 hn h =>
+            have ⟨_, h₁, h₂⟩ := ih₁ h
+            dcc_simp
+            exact ⟨_, mk_point₂_refl (n := 0) (m := 0) h₁ .refl, mk_point₂_refl (n := 0) (m := 0) h₂ (.single hr₂)⟩
+          | .point 1 hn h =>
+            have ⟨_, h₁, h₂⟩ := ih₂ h
+            dcc_simp
+            exact ⟨_, mk_point₂_refl (n := 0) (m := 0) .refl h₁, mk_point₂_refl (n := 0) (m := 0) (.single hr₁) h₂⟩
+          | .point 2 hn h =>
+            dcc_simp
+            exact ⟨_, .single (.point 2 (by point_arity) h),
+              mk_point₂_refl (n := 0) (m := 0) (.single hr₁) (.single hr₂)⟩
+          | .point₂ 0 0 hn₁ hn₂ hr₃ hr₄ =>
+            have ⟨_, h₁, h₂⟩ := ih₁ hr₃
+            have ⟨_, h₃, h₄⟩ := ih₂ hr₄
+            dcc_simp
+            exact ⟨_, mk_point₂_refl (n := 0) (m := 0) h₁ h₃, mk_point₂_refl (n := 0) (m := 0) h₂ h₄⟩
+          | .point₂ 0 1 hn₁ hn₂ hr₃ hr₄ =>
+            have ⟨_, h₁, h₂⟩ := ih₁ hr₃
+            dcc_simp
+            exact ⟨_, mk_point₂_refl (n := 0) (m := 1) h₁ (.single hr₄), mk_point₂_refl (n := 0) (m := 0) h₂ (.single hr₂)⟩
+          | .point₂ 1 0 hn₁ hn₂ hr₃ hr₄ =>
+            have ⟨_, h₁, h₂⟩ := ih₂ hr₃
+            dcc_simp
+            exact ⟨_, mk_point₂_refl (n := 1) (m := 0) h₁ (.single hr₄), mk_point₂_refl (n := 0) (m := 0) (.single hr₁) h₂⟩
+          | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₃ hr₄ hr₅ =>
+            have ⟨_, h₁, h₂⟩ := ih₁ hr₃
+            have ⟨_, h₃, h₄⟩ := ih₂ hr₄
+            dcc_simp
+            exact ⟨_, mk_point₃_refl (n := 0) (m := 0) (o := 0) h₁ h₃ (.single hr₅), mk_point₂_refl (n := 0) (m := 0) h₂ h₄⟩)
+      | 1 =>
+        cases heq_m
+        cases e
+        any_goals (grind [point_arity])
+        any_goals (
+          match hr₃ with
+          | .point 0 hn h =>
+            have ⟨_, h₁, h₂⟩ := ih₁ h
+            dcc_simp
+            exact ⟨_, mk_point₂_refl (n := 0) (m := 0) h₁ .refl, mk_point₂_refl (n := 0) (m := 1) h₂ (.single hr₂)⟩
+          | .point 1 hn h =>
+            dcc_simp
+            exact ⟨_, mk_point₂_refl (n := 0) (m := 0) .refl (.single h), mk_point₂_refl (n := 0) (m := 1) (.single hr₁) (.single hr₂)⟩
+          | .point 2 hn h =>
+            dcc_simp
+            have ⟨_, h₁, h₂⟩ := ih₂ h
+            exact ⟨_, mk_point₂_refl (m := 1) (n := 0) .refl h₁, mk_point₂_refl (n := 0) (m := 1) (.single hr₁) h₂⟩
+          | .point₂ 0 0 hn₁ hn₂ hr₃ hr₄ =>
+            have ⟨_, h₁, h₂⟩ := ih₁ hr₃
+            dcc_simp
+            exact ⟨_, mk_point₂_refl (n := 0) (m := 0) h₁ (.single hr₄), mk_point₂_refl (n := 0) (m := 1) h₂ (.single hr₂)⟩
+          | .point₂ 0 1 hn₁ hn₂ hr₃ hr₄ =>
+            have ⟨_, h₁, h₂⟩ := ih₁ hr₃
+            have ⟨_, h₃, h₄⟩ := ih₂ hr₄
+            dcc_simp
+            exact ⟨_, mk_point₂_refl (n := 0) (m := 1) h₁ h₃, mk_point₂_refl (n := 0) (m := 1) h₂ h₄⟩
+          | .point₂ 1 0 hn₁ hn₂ hr₃ hr₄ =>
+            have ⟨_, h₁, h₂⟩ := ih₂ hr₄
+            dcc_simp
+            exact ⟨_, mk_point₂_refl (n := 1) (m := 0) (.single hr₃) h₁, mk_point₂_refl (n := 0) (m := 1) (.single hr₁) h₂⟩
+          | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₃ hr₄ hr₅ =>
+            have ⟨_, h₁, h₂⟩ := ih₁ hr₃
+            have ⟨_, h₃, h₄⟩ := ih₂ hr₅
+            dcc_simp
+            exact ⟨_, mk_point₃_refl (n := 0) (m := 0) (o := 0) h₁ (.single hr₄) h₃, mk_point₂_refl (n := 0) (m := 1) h₂ h₄⟩)
+      | .succ (.succ i) => grind
+    | 1 =>
+      have heq_m : m = 0 := by grind
+      cases heq_m
+      cases e
+      any_goals (grind [point_arity])
+      any_goals (
+        match hr₃ with
+        | .point 0 hn h =>
+          dcc_simp
+          exact ⟨_, mk_point₂_refl (n := 0) (m := 0) (.single h) .refl, mk_point₂_refl (n := 1) (m := 0) (.single hr₁) (.single hr₂)⟩
+        | .point 1 hn h =>
+          have ⟨_, h₁, h₂⟩ := ih₁ h
+          dcc_simp
+          exact ⟨_, mk_point₂_refl (n := 1) (m := 0) h₁ .refl, mk_point₂_refl (n := 1) (m := 0) h₂ (.single hr₂)⟩
+        | .point 2 hn h =>
+          dcc_simp
+          have ⟨_, h₁, h₂⟩ := ih₂ h
+          exact ⟨_, mk_point₂_refl (n := 1) (m := 0) .refl h₁,
+            mk_point₂_refl (n := 1) (m := 0) (.single hr₁) h₂⟩
+        | .point₂ 0 0 hn₁ hn₂ hr₃ hr₄ =>
+          have ⟨_, h₁, h₂⟩ := ih₁ hr₄
+          dcc_simp
+          exact ⟨_, mk_point₂_refl (n := 0) (m := 0) (.single hr₃) h₁, mk_point₂_refl (n := 1) (m := 0) h₂ (.single hr₂)⟩
+        | .point₂ 0 1 hn₁ hn₂ hr₃ hr₄ =>
+          have ⟨_, h₁, h₂⟩ := ih₂ hr₄
+          dcc_simp
+          exact ⟨_, mk_point₂_refl (n := 0) (m := 1) (.single hr₃) h₁, mk_point₂_refl (n := 1) (m := 0) (.single hr₁) h₂⟩
+        | .point₂ 1 0 hn₁ hn₂ hr₃ hr₄ =>
+          have ⟨_, h₁, h₂⟩ := ih₁ hr₃
+          have ⟨_, h₃, h₄⟩ := ih₂ hr₄
+          dcc_simp
+          exact ⟨_, mk_point₂_refl (n := 1) (m := 0) h₁ h₃, mk_point₂_refl (n := 1) (m := 0) h₂ h₄⟩
+        | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₃ hr₄ hr₅ =>
+          have ⟨_, h₁, h₂⟩ := ih₁ hr₄
+          have ⟨_, h₃, h₄⟩ := ih₂ hr₅
+          dcc_simp
+          exact ⟨_, mk_point₃_refl (n := 0) (m := 0) (o := 0) (.single hr₃) h₁ h₃, mk_point₂_refl (n := 1) (m := 0) h₂ h₄⟩)
+    | .succ (.succ i) => grind
+  | .inr (.inr (.inr (.inr heq))) =>
+    cases e
+    any_goals (grind [point_arity])
+
+/-
+A B f f' x : Expr
+hr : Red f f'
+ih : ∀ {C : Expr}, Red f C → ∃ D, StrictDiamond f' C D
+C : Expr
+h₂ : Red (f.app x) C
+⊢ ∃ D, StrictDiamond (f'.app x) C D
+-/
+set_option maxHeartbeats 2000000 in
+theorem Red.conf_congr_fun_strict
+  (hr : Red f f')
+  (ih : ∀ {C : Expr}, Red f C → ∃ D, StrictDiamond f' C D)
+  (h₂ : Red (DCC (f x)) C) : ∃ D, StrictDiamond (f'.app x) C D := by
+  cases h₂
+  <;> (try (
+    have ⟨p', heq, hrp⟩ := hr.elim_point₁
+    dcc_simp at heq; dcc_simp at hrp
+    cases heq))
+  case congr =>
+    expose_names
+    have ⟨_, h₁, h₂⟩ := ih h
+    exact ⟨_, congr'_refl h₁ (.single h_1), congr'_refl h₂ .refl⟩
   case sigma =>
-    match h₂ with
-    | .sigma => exact ⟨_, .refl, .refl⟩
-    | .congrFun (.point 0 hn h) => exact ⟨_, .single (.point 0 (by point_arity) (.congrFun h)), .single .sigma⟩
-    | .congrFun (.point 1 hn h) => exact ⟨_, .single (.point 1 (by point_arity) (.congrFun h)), .single .sigma⟩
-    | .congrArg h => exact ⟨_, .trans (.single (.point 0 (by point_arity) (.congrArg h))) (.single (.point 1 (by point_arity) (.congrArg h))), .single .sigma⟩
-  case swap =>
-    match h₂ with
-    | .swap => exact ⟨_, .refl, .refl⟩
-    | .congrFun (.point 1 hn h) => exact ⟨_, .single (.point 0 (by grind) (.point 0 (by simp [point_arity, points, Vector.get]) h)), .single .swap⟩
-    | .congrFun (.point 0 hn h) => exact ⟨_, .single (.point 0 (by grind) (.point 1 (by simp [point_arity, points, Vector.get]) h)), .single .swap⟩
-    | .congrArg h =>
-      match h with
-      | .point 0 hn h => exact ⟨_, .refl, .single .swap⟩
-      | .point 1 hn h => exact ⟨_, .single (.point 2 (by grind) h), .single .swap⟩
-      | .point 2 hn h => exact ⟨_, .single (.point 1 (by grind) h), .single .swap⟩
-  -- Main reductions:
-  case eql =>
-    cases h₂ with
-    | congrFun hr =>
-      cases hr with
-      | point =>
-        expose_names
-        simp [point_arity] at h
-      | congrFun hr =>
-        have ⟨_, h⟩ := hr.elim_point₁
-        dcc_simp at h
-        cases h.left
-        exact ⟨_, .single (.point 0 (by grind) (.congrFun h.right)), .single (by constructor)⟩
-      | congrArg hr =>
-        exact ⟨_, .single (.point 0 (by grind) (.congrArg hr)), .single (by constructor)⟩
-    | congrArg hr =>
-      exact ⟨_, .trans (.single (.point 1 (by grind) hr)) (.single (.point 2 (by grind) hr)), .single (by constructor)⟩
-    | _ => dcc_aesop' [force_reduce, force_step]
-  case pair =>
-    cases h₂ with
-    | congrFun hr =>
-      match hr with
-      | .point 0 hn hr =>
-        exact ⟨_, .single (hr.congrFun.mk_point (n := ⟨0, by grind⟩)), .single (by constructor)⟩
-      | .point 1 hn hr =>
-        exact ⟨_, .trans (.single (hr.congrFun.mk_point (n := ⟨1, by grind⟩))) (.single (hr.congrFun.congrArg.mk_point (n := ⟨2, by grind⟩))), .single (by constructor)⟩
-      | .point 2 hn hr =>
-        exact ⟨_, .single (hr.congrFun.congrFun.mk_point (n := ⟨2, by grind⟩)), .single (by constructor)⟩
-    | congrArg h =>
-      exact ⟨_, .trans (.trans (.trans (.single (h.congrArg.mk_point (n := ⟨0, by grind⟩)))
-        (.single (h.congrArg.mk_point (n := ⟨1, by grind⟩))))
-        (.single (h.congrArg.congrArg.mk_point (n := ⟨2, by grind⟩))))
-        (.single (h.congrArg.congrFun.mk_point (n := ⟨2, by grind⟩))), .single (by constructor)⟩
-    | _ => dcc_aesop' [force_reduce, force_step]
-  case evalc =>
-    cases h₂ with
-    | congrFun hr =>
-      match hr with
-      | .point 2 hn hr =>
-        exact ⟨_, .single hr.congrFun.congrFun, .single .evalc⟩
-      | .point 0 hn hr | .point 1 hn hr => exact ⟨_, .refl, .single .evalc⟩
-    | congrArg hr =>
-      match hr with
-      | .point 0 hn hr =>
-        exact ⟨_, .refl, .single .evalc⟩
-      | .point 1 hn hr =>
-        exact ⟨_, .single hr.congrArg.congrFun, .single .evalc⟩
-      | .point 2 hn hr => exact ⟨_, .single hr.congrArg, .single .evalc⟩
-    | _ => dcc_aesop' [force_reduce, force_step]
-  case quot =>
-    cases h₂ with
-    | congrFun h =>
-      match h with
-      | .point 0 hn hr => exact ⟨_, .refl, .single (by constructor)⟩
-      | .point 1 hn hr => exact ⟨_, .single hr, .single (by constructor)⟩
-    | congrArg h => exact ⟨_, .refl, .single (by constructor)⟩
-    | _ => dcc_aesop' [force_reduce, force_step]
-  case id =>
-    cases h₂ with
-    | congrFun hr =>
-      have ⟨_, h⟩ := hr.elim_point₁
-      cases h.left
-      exact ⟨_, .refl, .single (by constructor)⟩
-    | congrArg hr => exact ⟨_, .single hr, .single (by constructor)⟩
-    | point =>
-        expose_names
-        simp [point_arity] at h
-    | _ => exact ⟨_, .refl, .refl⟩
-  case fstc | sndc =>
-    cases h₂ with
-    | congrFun hr =>
-      have ⟨_, h⟩ := hr.elim_point₁
-      cases h.left
-      exact ⟨_, .refl, .single (by constructor)⟩
-    | congrArg hr =>
-      match hr with
-      | .point 0 hn hr => exact ⟨_, .refl, .single (by constructor)⟩
-      | .point 2 hn hr | .point 1 hn hr => first | exact ⟨_, .single hr, .single (by constructor)⟩ | exact ⟨_, .refl, .single (by constructor)⟩
-    | point =>
-      expose_names
-      simp [point_arity] at h
-    | _ => exact ⟨_, .refl, .refl⟩
+    match hr with
+    | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single .sigma, .single (.point₂ 0 0 (by point_arity) (by point_arity) (.congrFun hr₁) (.congrFun hr₂))⟩
+    | .point 0 hn h => exact ⟨_, .single .sigma, .single (.point 0 (by point_arity) (.congrFun h))⟩
+    | .point 1 hn h => exact ⟨_, .single .sigma, .single (.point 1 (by point_arity) (.congrFun h))⟩
   case eq_mk =>
-    match h₂ with
-    | .congrFun (.congrFun (.congrFun (.point 0 hn h))) =>
-      exact ⟨_, .single (.point 0 (by grind) (.congrFun h)), .single (by constructor)⟩
-    | .congrFun (.congrFun (.congrArg h)) =>
-      exact ⟨_, .single (.point 0 (by grind) (.congrArg h)), .single (by constructor)⟩
-    | .congrFun (.congrArg h) =>
-      exact ⟨_, .single (.point 1 (by grind) h), .single (by constructor)⟩
-    | .congrArg h =>
-      exact ⟨_, .single (.point 2 (by grind) h), .single (by constructor)⟩
-    | .eq_mk => exact ⟨_, .refl, .refl⟩
+    match hr with
+    | (.congr (.congrFun (.point 0 hn hr₁)) hr₂) =>
+      exact ⟨_, .single (by constructor), .single (.point₂ 0 0 (by grind) (by grind) (.congrFun hr₁) hr₂)⟩
+    | (.congr (.congrArg hr₁) hr₂) =>
+      exact ⟨_, .single (by constructor), .single (.point₂ 0 0 (by grind) (by grind) (.congrArg hr₁) hr₂)⟩
+    | (.congr (.congr (.point 0 hn hr₁) hr₂) hr₃) =>
+      exact ⟨_, .single (by constructor), .single (.point₂ 0 0 (by grind) (by grind) (.congr hr₁ hr₂) hr₃)⟩
+    | (.congrFun (.congr (.point 0 hn hr₁) hr₂)) =>
+      exact ⟨_, .single (by constructor), .single (.point 0 (by grind) (.congr hr₁ hr₂))⟩
+    | (.congrFun (.congrFun (.point 0 hn h))) =>
+      exact ⟨_, .single (by constructor), .single (.point 0 (by grind) (.congrFun h))⟩
+    | (.congrFun (.congrArg h)) =>
+      exact ⟨_, .single (by constructor), .single (.point 0 (by grind) (.congrArg h))⟩
+    | (.congrArg h) =>
+      exact ⟨_, .single (by constructor), .single (.point 1 (by grind) h)⟩
+  case point₂ | point₃ | point => grind
+  case ind_bool_true =>
+    match hr with
+    | .congrArg hr =>
+      exact ⟨_, .single .ind_bool_true, .single (.congrFun (.congrArg hr))⟩
+    | (.congr (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₂ hr₄))⟩
+    | (.congr (.point 0 hn h) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
+    | (.congr (.point 1 hn h) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congr h hr₄))⟩
+    | (.congr (.point 2 hn h) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
+    | (.congr (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₂ hr₄))⟩
+    | (.congr (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
+    | (.congr (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₁ hr₄))⟩
+    | (.congrFun (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃)) =>
+      dcc_simp
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
+    | (.congrFun (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂)) =>
+      dcc_simp
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
+    | (.congrFun (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂)) =>
+      dcc_simp
+      exact ⟨_, .single (by constructor), .refl⟩
+    | (.congrFun (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂)) =>
+      dcc_simp
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₁))⟩
+    | .congrFun (.point 0 hn hr) =>
+      exact ⟨_, .single .ind_bool_true, .refl⟩
+    | .congrFun (.point 1 hn hr) =>
+      exact ⟨_, .single .ind_bool_true, .single (.congrFun (.congrFun hr))⟩
+    | .congrFun (.point 2 hn hr) =>
+      exact ⟨_, .single .ind_bool_true, .refl⟩
+  case ind_bool_false =>
+    match hr with
+    | .congrArg hr =>
+      exact ⟨_, .single .ind_bool_false, .single (.congrFun (.congrArg hr))⟩
+    | .congrFun (.point 0 hn hr) =>
+      exact ⟨_, .single .ind_bool_false, .refl⟩
+    | .congrFun (.point 2 hn hr) =>
+      exact ⟨_, .single .ind_bool_false, .single (.congrFun (.congrFun hr))⟩
+    | .congrFun (.point 1 hn hr) =>
+      exact ⟨_, .single .ind_bool_false, .refl⟩
+    | (.congr (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₃ hr₄))⟩
+    | (.congr (.point 0 hn h) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
+    | (.congr (.point 2 hn h) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congr h hr₄))⟩
+    | (.congr (.point 1 hn h) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
+    | (.congr (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₂ hr₄))⟩
+    | (.congr (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
+    | (.congr (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂) hr₄) =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₂ hr₄))⟩
+    | (.congrFun (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃)) =>
+      dcc_simp
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₃))⟩
+    | (.congrFun (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂)) =>
+      dcc_simp
+      exact ⟨_, .single (by constructor), .refl⟩
+    | (.congrFun (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂)) =>
+      dcc_simp
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
+    | (.congrFun (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂)) =>
+      dcc_simp
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
+  case swap =>
+    match hr with
+    | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single .swap, .single (.point 0 (by grind) (.point₂ 0 0 (by point_arity) (by point_arity) hr₂ hr₁))⟩
+    | .point 0 hn h =>
+      exact ⟨_, .single .swap, (.single (.point 0 (by grind) (.point 1 (by simp [points, point_arity, Vector.get]) h)))⟩
+    | .point 1 hn h =>
+      exact ⟨_, .single .swap, (.single (.point 0 (by grind) (.point 0 (by simp [points, point_arity, Vector.get]) h)))⟩
+  case eql =>
+    match hr with
+    | .congr (.point 0 hn hr₁) hr₂ => exact ⟨_, .single .eql, .single (.point 0 (by grind) (.congr hr₁ hr₂))⟩
+    | .point n hn hr =>
+      grind only [point_arity]
+    | .congrFun (.point 0 hn hr) => exact ⟨_, .single .eql, .single (.point 0 (by grind) (.congrFun hr))⟩
+    | .congrArg hr => exact ⟨_, .single .eql, .single (.point 0 (by grind) (.congrArg hr))⟩
+  case pair =>
+    match hr with
+    | .point 0 hn hr =>
+      exact ⟨_, .single (by constructor), .single (hr.congrFun.mk_point (n := ⟨0, by grind⟩))⟩
+    | .point 1 hn hr =>
+      exact ⟨_, .single (by constructor), .single (.point₂ 1 0 (by grind) (by grind) hr.congrFun hr.congrFun.congrArg)⟩
+    | .point 2 hn hr =>
+      exact ⟨_, .single (by constructor), .single (hr.congrFun.congrFun.mk_point (n := ⟨2, by grind⟩))⟩
+    | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
+      exact ⟨_, .single (by constructor), .single (.point₃ 0 0 0 (by grind) (by grind) (by grind) (.congrFun hr₁) (.congrFun hr₂) (.congr (.congrFun hr₃) (.congrFun hr₂)))⟩
+    | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single (by constructor), .single (.point₃ 0 0 0 (by grind) (by grind) (by grind) (.congrFun hr₁) (.congrFun hr₂) (.congrArg (.congrFun hr₂)))⟩
+    | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single (by constructor), .single (.point₂ 0 1 (by grind) (by grind) (.congrFun hr₁) (.congrFun (.congrFun hr₂)))⟩
+    | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single (by constructor), .single (.point₂ 1 0 (by grind) (by grind) (.congrFun hr₁) (.congr (.congrFun hr₂) (.congrFun hr₁)))⟩
+  case evalc =>
+    match hr with
+    | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₃))⟩
+    | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single (by constructor), .refl⟩
+    | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
+    | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
+    | .point 2 hn hr =>
+      exact ⟨_, .single .evalc, .single hr.congrFun.congrFun⟩
+    | .point 0 hn hr | .point 1 hn hr => exact ⟨_, .single .evalc, .refl⟩
+  case quot =>
+    match hr with
+    | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ => exact ⟨_, .single (by constructor), .single hr₂⟩
+    | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
+    | .point 1 hn hr => exact ⟨_, .single (by constructor), .single hr⟩
+  case id | fstc | sndc =>
+    match hr with
+    | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
   case comp =>
-    cases h₂ with
-    | congrFun hr =>
-      match hr with
-      | .point 0 hn hr => exact ⟨_, .single hr.congrFun, .single (by constructor)⟩
-      | .point 1 hn hr => exact ⟨_, .single hr.congrFun.congrArg, .single (by constructor)⟩
-    | congrArg hr =>
-      exact ⟨_, .single hr.congrArg.congrArg, .single (by constructor)⟩
-    | point =>
-      expose_names
-      simp [point_arity] at h
-    | _ => exact ⟨_, .refl, .refl⟩
+    match hr with
+    | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ => exact ⟨_, .single (by constructor), .single (.congr hr₁ (.congrFun hr₂))⟩
+    | .point 0 hn hr => exact ⟨_, .single (by constructor), .single hr.congrFun⟩
+    | .point 1 hn hr => exact ⟨_, .single (by constructor), .single hr.congrFun.congrArg⟩
   case curr =>
-    cases h₂ with
+    cases hr with
+    | congr hr₁ hrx =>
+      match hr₁ with
+      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
+        exact ⟨_, .single (by constructor), .single (.congrArg (.point₂ 0 0 (by grind) (by grind) hr₂ hrx))⟩
+      | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
+        exact ⟨_, .single (by constructor), .single (.congr hr₂ (.point 1 (by grind) hrx))⟩
+      | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
+        exact ⟨_, .single (by constructor), .single (.congr hr₂ (.point₂ 0 0 (by grind) (by grind) hr₁ hrx))⟩
+      | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
+        exact ⟨_, .single (by constructor), .single (.congr hr₃ (.point₂ 0 0 (by grind) (by grind) hr₂ hrx))⟩
+      | .point 0 hn hr => exact ⟨_, .single (by constructor), .single (.congrArg (.point 1 (by grind) hrx))⟩
+      | .point 1 hn hr => exact ⟨_, .single (by constructor), .single (.congrArg (.point₂ 0 0 (by grind) (by grind) hr hrx))⟩
+      | .point 2 hn hr => exact ⟨_, .single (by constructor), .single (.congr hr (.point 1 (by grind) hrx))⟩
     | congrFun hr =>
-      cases hr with
-      | congrFun hr =>
-        match hr with
-        | .point 0 hn hr => exact ⟨_, .refl, .single (by constructor)⟩
-        | .point 1 hn hr => exact ⟨_, .single (Red.point 0 (by grind) hr).congrArg, .single (by constructor)⟩
-        | .point 2 hn hr => exact ⟨_, .single hr.congrFun, .single (by constructor)⟩
-      | point =>
-        expose_names
-        simp [point_arity] at h
-      | congrArg hr =>
-        exact ⟨_, .single (.congrArg (Red.point 1 (by grind) hr)), .single (by constructor)⟩
+      match hr with
+      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
+        exact ⟨_, .single (by constructor), .single (.congrArg (.point 0 (by grind) hr₂))⟩
+      | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
+        exact ⟨_, .single (by constructor), .single (.congrFun hr₂)⟩
+      | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
+        exact ⟨_, .single (by constructor), .single (.congr hr₂ (.point 0 (by grind) hr₁))⟩
+      | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
+        exact ⟨_, .single (by constructor), .single (.congr hr₃ (.point 0 (by grind) hr₂))⟩
+      | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
+      | .point 1 hn hr => exact ⟨_, .single (by constructor), .single (Red.point 0 (by grind) hr).congrArg⟩
+      | .point 2 hn hr => exact ⟨_, .single (by constructor), .single hr.congrFun⟩
+    | point₂ | point₃ | point => grind
     | congrArg hr =>
-      exact ⟨_, .single (.congrArg (Red.point 2 (by grind) hr)), .single (by constructor)⟩
-    | point =>
-      expose_names
-      simp [point_arity] at h
-    | _ => exact ⟨_, .refl, .refl⟩
-  case congrArg hr ih =>
-    rename_i x x' f
-    cases h₂
-    case eq_mk =>
-      exact ⟨_, .single (by constructor), .single (.point 2 (by grind) (by assumption))⟩
-    case sigma =>
-      exact ⟨_, .single .sigma, .trans (.single (.point 0 (by point_arity) (.congrArg hr))) (.single (.point 1 (by point_arity) (.congrArg hr)))⟩
-    case ind_bool_true | ind_bool_false =>
-      nomatch hr
-    case point h => grind only [point_arity]
-    /-case unif_bot_sort => nomatch hr
-    case unif_bot_prop => nomatch hr-/
-    case swap =>
-      match hr with
-      | .point 0 hn h =>
-        exact ⟨_, .single (by constructor), .refl⟩
-      | .point 1 hn h =>
-        exact ⟨_, .single (by constructor), .single (.point 2 (by grind) h)⟩
-      | .point 2 hn h =>
-        exact ⟨_, .single (by constructor), .single (.point 1 (by grind) h)⟩
-    case eql =>
-      exact ⟨_, .single (by constructor), .trans (.single (.point 1 (by grind) hr)) (.single (.point 2 (by grind) hr))⟩
-    case pair =>
-      exact ⟨_, .single (by constructor), .trans (.trans (mk_point'' 0 hr.congrArg) (mk_point'' 1 hr.congrArg))
-        ((mk_point'' 2 hr.congrArg.congrArg).trans (mk_point'' 2 hr.congrArg.congrFun))⟩
-    case evalc =>
-      match hr with
-      | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
-      | .point 1 hn hr => exact ⟨_, .single (by constructor), .single hr.congrArg.congrFun⟩
-      | .point 2 hn hr => exact ⟨_, .single (by constructor), .single hr.congrArg⟩
-    case quot => exact ⟨_, .single (by constructor), .refl⟩
-    case id => exact ⟨_, .single (by constructor), .single (by assumption)⟩
-    case sndc | fstc =>
-      match hr with
-      | .point 0 hn hr | .point 1 hn hr | .point 2 hn hr =>
-        first
-        | exact ⟨_, .single (by constructor), .refl⟩
-        | exact ⟨_, .single (by constructor), .single (by assumption)⟩
-    case comp =>
-      exact ⟨_, .single (by constructor), .single hr.congrArg.congrArg⟩
-    case curr => exact ⟨_, .single (by constructor), .single (.congrArg (.point 2 (by grind) (by assumption)))⟩
-    case congrFun hr => exact ⟨_, .single (.congrFun hr), .single (.congrArg (by assumption))⟩
-    case congrArg hr =>
-      have ⟨_, h₁, h₂⟩ := ih hr
-      exact ⟨_, congrArg' h₁, congrArg' h₂⟩
-  case congrFun hr ih =>
-    rename_i f f' x
-    cases h₂
-    <;> (try (
-      have ⟨p', heq, hrp⟩ := hr.elim_point₁
-      dcc_simp at heq; dcc_simp at hrp
-      cases heq))
-    case sigma =>
-      match hr with
-      | (.point 0 hn h) => exact ⟨_, .single .sigma, .single (.point 0 (by point_arity) (.congrFun h))⟩
-      | (.point 1 hn h) => exact ⟨_, .single .sigma, .single (.point 1 (by point_arity) (.congrFun h))⟩
-    case eq_mk =>
-      match hr with
-      | (.congrFun (.congrFun (.point 0 hn h))) =>
-        exact ⟨_, .single (by constructor), .single (.point 0 (by grind) (.congrFun h))⟩
-      | (.congrFun (.congrArg h)) =>
-        exact ⟨_, .single (by constructor), .single (.point 0 (by grind) (.congrArg h))⟩
-      | (.congrArg h) =>
-        exact ⟨_, .single (by constructor), .single (.point 1 (by grind) h)⟩
-    case point => grind only [point_arity]
-    case ind_bool_true =>
-      match hr with
-      | .congrArg hr =>
-        exact ⟨_, .single .ind_bool_true, .single (.congrFun (.congrArg hr))⟩
-      | .congrFun (.point 0 hn hr) =>
-        exact ⟨_, .single .ind_bool_true, .refl⟩
-      | .congrFun (.point 1 hn hr) =>
-        exact ⟨_, .single .ind_bool_true, .single (.congrFun (.congrFun hr))⟩
-      | .congrFun (.point 2 hn hr) =>
-        exact ⟨_, .single .ind_bool_true, .refl⟩
-    case ind_bool_false =>
-      match hr with
-      | .congrArg hr =>
-        exact ⟨_, .single .ind_bool_false, .single (.congrFun (.congrArg hr))⟩
-      | .congrFun (.point 0 hn hr) =>
-        exact ⟨_, .single .ind_bool_false, .refl⟩
-      | .congrFun (.point 2 hn hr) =>
-        exact ⟨_, .single .ind_bool_false, .single (.congrFun (.congrFun hr))⟩
-      | .congrFun (.point 1 hn hr) =>
-        exact ⟨_, .single .ind_bool_false, .refl⟩
-    case swap =>
-      match hr with
-      | .point 0 hn h =>
-        exact ⟨_, .single .swap, (.single (.point 0 (by grind) (.point 1 (by simp [points, point_arity, Vector.get]) h)))⟩
-      | .point 1 hn h =>
-        exact ⟨_, .single .swap, (.single (.point 0 (by grind) (.point 0 (by simp [points, point_arity, Vector.get]) h)))⟩
-    case eql =>
-      match hr with
-      | .point n hn hr =>
-        grind only [point_arity]
-      | .congrFun (.point 0 hn hr) => exact ⟨_, .single .eql, .single (.point 0 (by grind) (.congrFun hr))⟩
-      | .congrArg hr => exact ⟨_, .single .eql, .single (.point 0 (by grind) (.congrArg hr))⟩
-    case pair =>
-      match hr with
-      | .point 0 hn hr =>
-        exact ⟨_, .single (by constructor), mk_point'' 0 hr.congrFun⟩
-      | .point 1 hn hr =>
-        exact ⟨_, .single (by constructor), .trans (mk_point'' 1 hr.congrFun) (mk_point'' 2 hr.congrFun.congrArg)⟩
-      | .point 2 hn hr =>
-        exact ⟨_, .single (by constructor), mk_point'' 2 hr.congrFun.congrFun⟩
-    case evalc =>
-      match hr with
-      | .point 2 hn hr =>
-        exact ⟨_, .single (by constructor), .single hr.congrFun.congrFun⟩
-      | .point 0 hn hr | .point 1 hn hr =>
-        exact ⟨_, .single (by constructor), .refl⟩
-    case quot =>
-      match hr with
-      | .point 0 hn hr =>
-        exact ⟨_, .single (by constructor), .refl⟩
-      | .point 1 hn hr =>
-        exact ⟨_, .single (by constructor), .single (by assumption)⟩
-    case id | fstc | sndc =>
-      match hr with
-      | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
-    case comp =>
-      match hr with
-      | .point 0 hn hr =>
-        exact ⟨_, .single (by constructor), .single hr.congrFun⟩
-      | .point 1 hn hr =>
-        exact ⟨_, .single (by constructor), .single hr.congrFun.congrArg⟩
-    case curr =>
-      cases hr with
-      | point _ hn _ => grind only [point_arity]
-      | congrFun hr =>
-        match hr with
-        | .point 0 hn hr =>
-          exact ⟨_, .single (by constructor), .refl⟩
-        | .point 1 hn hr =>
-          exact ⟨_, .single (by constructor), (congrArg' (mk_point'' 0))⟩
-        | .point 2 hn hr =>
-          exact ⟨_, .single (by constructor), .single (.congrFun (by assumption))⟩
-      | congrArg hr => exact ⟨_, .single (by constructor), (congrArg' (mk_point'' 1))⟩
-    case congrFun hr₂ =>
-      have ⟨_, ha, hb⟩ := ih hr₂
-      exact ⟨_, congrFun' ha, congrFun' hb⟩
-    case congrArg hr => exact ⟨_, .single (.congrArg (by assumption)), .single (.congrFun (by assumption))⟩-/
+      exact ⟨_, .single (by constructor), .single (.congrArg (Red.point 1 (by grind) hr))⟩
+  case congrFun hr₂ =>
+    have ⟨_, ha, hb⟩ := ih hr₂
+    exact ⟨_, congrFun'_refl ha, congrFun'_refl hb⟩
+  case congrArg hr => exact ⟨_, .single (.congrArg (by assumption)), .single (.congrFun (by assumption))⟩
+
+/-
+A B x x' f : Expr
+hr : Red x x'
+ih : ∀ {C : Expr}, Red x C → ∃ D, StrictDiamond x' C D
+C : Expr
+h₂ : Red (f.app x) C
+⊢ ∃ D, StrictDiamond (f.app x') C D
+-/
+set_option maxHeartbeats 2000000 in
+theorem Red.conf_congr_arg_strict
+  (hr : Red x x')
+  (ih : ∀ {C : Expr}, Red x C → ∃ D, StrictDiamond x' C D)
+  (h₂ : Red (DCC (f x)) C) : ∃ D, StrictDiamond (f.app x') C D := by
+  cases h₂
+  case ind_eq =>
+    match hr with
+    | .congrFun (.congr (.point 0 hn hr) hrx) =>
+      dcc_simp
+      exact ⟨_, .single .ind_eq, .refl⟩
+    | .congrFun (.congr (.point 1 hn hr) hrx) =>
+      
+      sorry
+    | .congrFun (.congr (.point 2 hn hr) hrx) =>
+      sorry
+    | .congrFun (.congr (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂) hrx) =>
+      sorry
+    | .congrFun (.congr (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂) hrx) =>
+      sorry
+    | .congrFun (.congr (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂) hrx) =>
+      sorry
+    | .congrFun (.congr (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr) hrx) =>
+      sorry
+    | .congrFun (.congrFun (.point 0 hn hr)) =>
+      sorry
+    | .congrFun (.congrFun (.point 1 hn hr)) =>
+      sorry
+    | .congrFun (.congrFun (.point 2 hn hr)) =>
+      sorry
+    | .congrFun (.congrFun (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂)) =>
+      sorry
+    | .congrFun (.congrFun (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂)) =>
+      sorry
+    | .congrFun (.congrFun (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂)) =>
+      sorry
+    | .congrFun (.congrFun (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃)) =>
+      sorry
+    | .congr (.congrFun (.point 0 hn hrf)) hrx =>
+      sorry
+    | .congr (.congrFun (.point 1 hn hrf)) hrx =>
+      sorry
+    | .congr (.congrFun (.point 2 hn hrf)) hrx =>
+      sorry
+    | .congr (.congrFun (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂)) hrx =>
+      sorry
+    | .congr (.congrFun (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂)) hrx =>
+      sorry
+    | .congr (.congrFun (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂)) hrx =>
+      sorry
+    | .congr (.congrFun (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃)) hrx =>
+      sorry
+    | .congrArg hrx =>
+      sorry
+  case congr =>
+    expose_names
+    have ⟨_, h₁, h₂⟩ := ih h_1
+    exact ⟨_, congr'_refl (.single h) h₁, congr'_refl .refl h₂⟩
+  case eq_mk =>
+    exact ⟨_, .single (by constructor), .single (.point 2 (by grind) (by assumption))⟩
+  case sigma =>
+    exact ⟨_, .single .sigma, .single (.point₂ 0 0 (by grind) (by grind) (.congrArg hr) (.congrArg hr))⟩
+  case ind_bool_true | ind_bool_false =>
+    nomatch hr
+  case point₂ | point₃ | point h => grind only [point_arity]
+  case swap =>
+    match hr with
+    | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
+      exact ⟨_, .single .swap, .single (.point₂ 1 0 (by grind) (by grind) hr₃ hr₂)⟩
+    | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single .swap, .single (.point 2 (by grind) hr₂)⟩
+    | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single .swap, .single (.point₂ 1 0 (by grind) (by grind) hr₂ hr₁)⟩
+    | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single .swap, .single (.point 1 (by grind) hr₂)⟩
+    | .point 0 hn h =>
+      exact ⟨_, .single (by constructor), .refl⟩
+    | .point 1 hn h =>
+      exact ⟨_, .single (by constructor), .single (.point 2 (by grind) h)⟩
+    | .point 2 hn h =>
+      exact ⟨_, .single (by constructor), .single (.point 1 (by grind) h)⟩
+  case eql =>
+    exact ⟨_, .single (by constructor), (.single (.point₂ 1 0 (by grind) (by grind) hr hr))⟩
+  case pair =>
+    exact ⟨_, .single (by constructor),
+              .single (.point₃ 0 0 0 (by grind) (by grind) (by grind)
+                (.congrArg hr)
+                (.congrArg hr)
+                (.congr (.congrArg hr) (.congrArg hr)))⟩
+  case evalc =>
+    match hr with
+    | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
+      exact ⟨_, .single (by constructor), .single (.congr (.congrArg hr₂) hr₃)⟩
+    | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₂))⟩
+    | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single (by constructor), .single (.congrArg hr₂)⟩
+    | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
+      exact ⟨_, .single (by constructor), .single (.congr (.congrArg hr₁) hr₂)⟩
+    | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
+    | .point 1 hn hr => exact ⟨_, .single (by constructor), .single hr.congrArg.congrFun⟩
+    | .point 2 hn hr => exact ⟨_, .single (by constructor), .single hr.congrArg⟩
+  case quot => exact ⟨_, .single (by constructor), .refl⟩
+  case id => exact ⟨_, .single (by constructor), .single (by assumption)⟩
+  case sndc | fstc =>
+    match hr with
+    | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
+      first
+      | exact ⟨_, .single (by constructor), .single hr₂⟩
+      | exact ⟨_, .single (by constructor), .single hr₃⟩
+    | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
+      first
+      | exact ⟨_, .single (by constructor), .refl⟩
+      | exact ⟨_, .single (by constructor), .single hr₂⟩
+    | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
+      first
+      | exact ⟨_, .single (by constructor), .refl⟩
+      | exact ⟨_, .single (by constructor), .single hr₂⟩
+    | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
+      first
+      | exact ⟨_, .single (by constructor), .refl⟩
+      | exact ⟨_, .single (by constructor), .single hr₁⟩
+      | exact ⟨_, .single (by constructor), .single hr₂⟩
+    | .point 0 hn hr | .point 1 hn hr | .point 2 hn hr =>
+      first
+      | exact ⟨_, .single (by constructor), .refl⟩
+      | exact ⟨_, .single (by constructor), .single (by assumption)⟩
+  case comp =>
+    exact ⟨_, .single (by constructor), .single hr.congrArg.congrArg⟩
+  case curr => exact ⟨_, .single (by constructor), .single (.congrArg (.point 2 (by grind) (by assumption)))⟩
+  case congrFun hr => exact ⟨_, .single (.congrFun hr), .single (.congrArg (by assumption))⟩
+  case congrArg hr =>
+    have ⟨_, h₁, h₂⟩ := ih hr
+    exact ⟨_, congrArg'_refl h₁, congrArg'_refl h₂⟩
+
+theorem Red.conf_congr_strict
+  (hr₁ : Red f f')
+  (hr₂ : Red x x')
+  (ih₁ : ∀ {C : Expr}, Red f C → ∃ D, StrictDiamond f' C D)
+  (ih₂ : ∀ {C : Expr}, Red x C → ∃ D, StrictDiamond x' C D)
+  (hr₃ : Red (DCC (f x)) C) : ∃ D, StrictDiamond (f'.app x') C D := by
+  cases hr₃
+  
+  sorry
 
 set_option maxHeartbeats 10000000000 in
 @[dcc_reduce, aesop safe apply (rule_sets := [DccReduce])]
@@ -1326,6 +1526,12 @@ theorem Red.conf_strict
   induction h₁ generalizing C
   -- Inner congruences:
   case point h => exact conf_point_strict (by assumption) h₂ h
+  case point₂ h =>
+    expose_names
+    exact conf_point₂_strict h_1 (by assumption) a_ih (by assumption) h₂
+  case point₃ =>
+    expose_names
+    exact conf_point₃_strict h₁ h₂_1 h₃ h h_1 h_2 a_ih a_ih_1 a_ih_2 h₂
   case ind_bool_true =>
     match h₂ with
     | .congr hr₁ hr₂ => nomatch hr₂
@@ -1968,286 +2174,11 @@ theorem Red.conf_strict
     | point₂ | point₃ | point => grind
     | _ => exact ⟨_, .refl, .refl⟩
   case congrArg hr ih =>
-    rename_i x x' f
-    cases h₂
-    case congr =>
-      expose_names
-      have ⟨_, h₁, h₂⟩ := ih h_1
-      exact ⟨_, congr'_refl (.single h) h₁, congr'_refl .refl h₂⟩
-    case eq_mk =>
-      exact ⟨_, .single (by constructor), .single (.point 2 (by grind) (by assumption))⟩
-    case sigma =>
-      exact ⟨_, .single .sigma, .single (.point₂ 0 0 (by grind) (by grind) (.congrArg hr) (.congrArg hr))⟩
-    case ind_bool_true | ind_bool_false =>
-      nomatch hr
-    case point₂ | point₃ | point h => grind only [point_arity]
-    case swap =>
-      match hr with
-      | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
-        exact ⟨_, .single .swap, .single (.point₂ 1 0 (by grind) (by grind) hr₃ hr₂)⟩
-      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single .swap, .single (.point 2 (by grind) hr₂)⟩
-      | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single .swap, .single (.point₂ 1 0 (by grind) (by grind) hr₂ hr₁)⟩
-      | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single .swap, .single (.point 1 (by grind) hr₂)⟩
-      | .point 0 hn h =>
-        exact ⟨_, .single (by constructor), .refl⟩
-      | .point 1 hn h =>
-        exact ⟨_, .single (by constructor), .single (.point 2 (by grind) h)⟩
-      | .point 2 hn h =>
-        exact ⟨_, .single (by constructor), .single (.point 1 (by grind) h)⟩
-    case eql =>
-      exact ⟨_, .single (by constructor), (.single (.point₂ 1 0 (by grind) (by grind) hr hr))⟩
-    case pair =>
-      exact ⟨_, .single (by constructor),
-                .single (.point₃ 0 0 0 (by grind) (by grind) (by grind)
-                  (.congrArg hr)
-                  (.congrArg hr)
-                  (.congr (.congrArg hr) (.congrArg hr)))⟩
-    case evalc =>
-      match hr with
-      | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
-        exact ⟨_, .single (by constructor), .single (.congr (.congrArg hr₂) hr₃)⟩
-      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₂))⟩
-      | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single (by constructor), .single (.congrArg hr₂)⟩
-      | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single (by constructor), .single (.congr (.congrArg hr₁) hr₂)⟩
-      | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
-      | .point 1 hn hr => exact ⟨_, .single (by constructor), .single hr.congrArg.congrFun⟩
-      | .point 2 hn hr => exact ⟨_, .single (by constructor), .single hr.congrArg⟩
-    case quot => exact ⟨_, .single (by constructor), .refl⟩
-    case id => exact ⟨_, .single (by constructor), .single (by assumption)⟩
-    case sndc | fstc =>
-      match hr with
-      | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
-        first
-        | exact ⟨_, .single (by constructor), .single hr₂⟩
-        | exact ⟨_, .single (by constructor), .single hr₃⟩
-      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
-        first
-        | exact ⟨_, .single (by constructor), .refl⟩
-        | exact ⟨_, .single (by constructor), .single hr₂⟩
-      | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
-        first
-        | exact ⟨_, .single (by constructor), .refl⟩
-        | exact ⟨_, .single (by constructor), .single hr₂⟩
-      | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
-        first
-        | exact ⟨_, .single (by constructor), .refl⟩
-        | exact ⟨_, .single (by constructor), .single hr₁⟩
-        | exact ⟨_, .single (by constructor), .single hr₂⟩
-      | .point 0 hn hr | .point 1 hn hr | .point 2 hn hr =>
-        first
-        | exact ⟨_, .single (by constructor), .refl⟩
-        | exact ⟨_, .single (by constructor), .single (by assumption)⟩
-    case comp =>
-      exact ⟨_, .single (by constructor), .single hr.congrArg.congrArg⟩
-    case curr => exact ⟨_, .single (by constructor), .single (.congrArg (.point 2 (by grind) (by assumption)))⟩
-    case congrFun hr => exact ⟨_, .single (.congrFun hr), .single (.congrArg (by assumption))⟩
-    case congrArg hr =>
-      have ⟨_, h₁, h₂⟩ := ih hr
-      exact ⟨_, congrArg'_refl h₁, congrArg'_refl h₂⟩
+    exact Red.conf_congr_arg_strict hr ih h₂
   case congrFun hr ih =>
-    rename_i f f' x
-    cases h₂
-    <;> (try (
-      have ⟨p', heq, hrp⟩ := hr.elim_point₁
-      dcc_simp at heq; dcc_simp at hrp
-      cases heq))
-    case congr =>
-      expose_names
-      have ⟨_, h₁, h₂⟩ := ih h
-      exact ⟨_, congr'_refl h₁ (.single h_1), congr'_refl h₂ .refl⟩
-    case sigma =>
-      match hr with
-      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single .sigma, .single (.point₂ 0 0 (by point_arity) (by point_arity) (.congrFun hr₁) (.congrFun hr₂))⟩
-      | .point 0 hn h => exact ⟨_, .single .sigma, .single (.point 0 (by point_arity) (.congrFun h))⟩
-      | .point 1 hn h => exact ⟨_, .single .sigma, .single (.point 1 (by point_arity) (.congrFun h))⟩
-    case eq_mk =>
-      match hr with
-      | (.congr (.congrFun (.point 0 hn hr₁)) hr₂) =>
-        exact ⟨_, .single (by constructor), .single (.point₂ 0 0 (by grind) (by grind) (.congrFun hr₁) hr₂)⟩
-      | (.congr (.congrArg hr₁) hr₂) =>
-        exact ⟨_, .single (by constructor), .single (.point₂ 0 0 (by grind) (by grind) (.congrArg hr₁) hr₂)⟩
-      | (.congr (.congr (.point 0 hn hr₁) hr₂) hr₃) =>
-        exact ⟨_, .single (by constructor), .single (.point₂ 0 0 (by grind) (by grind) (.congr hr₁ hr₂) hr₃)⟩
-      | (.congrFun (.congr (.point 0 hn hr₁) hr₂)) =>
-        exact ⟨_, .single (by constructor), .single (.point 0 (by grind) (.congr hr₁ hr₂))⟩
-      | (.congrFun (.congrFun (.point 0 hn h))) =>
-        exact ⟨_, .single (by constructor), .single (.point 0 (by grind) (.congrFun h))⟩
-      | (.congrFun (.congrArg h)) =>
-        exact ⟨_, .single (by constructor), .single (.point 0 (by grind) (.congrArg h))⟩
-      | (.congrArg h) =>
-        exact ⟨_, .single (by constructor), .single (.point 1 (by grind) h)⟩
-    case point₂ | point₃ | point => grind
-    case ind_bool_true =>
-      match hr with
-      | .congrArg hr =>
-        exact ⟨_, .single .ind_bool_true, .single (.congrFun (.congrArg hr))⟩
-      | (.congr (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₂ hr₄))⟩
-      | (.congr (.point 0 hn h) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
-      | (.congr (.point 1 hn h) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congr h hr₄))⟩
-      | (.congr (.point 2 hn h) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
-      | (.congr (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₂ hr₄))⟩
-      | (.congr (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
-      | (.congr (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₁ hr₄))⟩
-      | (.congrFun (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃)) =>
-        dcc_simp
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
-      | (.congrFun (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂)) =>
-        dcc_simp
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
-      | (.congrFun (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂)) =>
-        dcc_simp
-        exact ⟨_, .single (by constructor), .refl⟩
-      | (.congrFun (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂)) =>
-        dcc_simp
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₁))⟩
-      | .congrFun (.point 0 hn hr) =>
-        exact ⟨_, .single .ind_bool_true, .refl⟩
-      | .congrFun (.point 1 hn hr) =>
-        exact ⟨_, .single .ind_bool_true, .single (.congrFun (.congrFun hr))⟩
-      | .congrFun (.point 2 hn hr) =>
-        exact ⟨_, .single .ind_bool_true, .refl⟩
-    case ind_bool_false =>
-      match hr with
-      | .congrArg hr =>
-        exact ⟨_, .single .ind_bool_false, .single (.congrFun (.congrArg hr))⟩
-      | .congrFun (.point 0 hn hr) =>
-        exact ⟨_, .single .ind_bool_false, .refl⟩
-      | .congrFun (.point 2 hn hr) =>
-        exact ⟨_, .single .ind_bool_false, .single (.congrFun (.congrFun hr))⟩
-      | .congrFun (.point 1 hn hr) =>
-        exact ⟨_, .single .ind_bool_false, .refl⟩
-      | (.congr (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₃ hr₄))⟩
-      | (.congr (.point 0 hn h) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
-      | (.congr (.point 2 hn h) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congr h hr₄))⟩
-      | (.congr (.point 1 hn h) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
-      | (.congr (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₂ hr₄))⟩
-      | (.congr (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrArg hr₄))⟩
-      | (.congr (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂) hr₄) =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congr hr₂ hr₄))⟩
-      | (.congrFun (.point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃)) =>
-        dcc_simp
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₃))⟩
-      | (.congrFun (.point₂ 0 0 hn₁ hn₂ hr₁ hr₂)) =>
-        dcc_simp
-        exact ⟨_, .single (by constructor), .refl⟩
-      | (.congrFun (.point₂ 0 1 hn₁ hn₂ hr₁ hr₂)) =>
-        dcc_simp
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
-      | (.congrFun (.point₂ 1 0 hn₁ hn₂ hr₁ hr₂)) =>
-        dcc_simp
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
-    case swap =>
-      match hr with
-      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single .swap, .single (.point 0 (by grind) (.point₂ 0 0 (by point_arity) (by point_arity) hr₂ hr₁))⟩
-      | .point 0 hn h =>
-        exact ⟨_, .single .swap, (.single (.point 0 (by grind) (.point 1 (by simp [points, point_arity, Vector.get]) h)))⟩
-      | .point 1 hn h =>
-        exact ⟨_, .single .swap, (.single (.point 0 (by grind) (.point 0 (by simp [points, point_arity, Vector.get]) h)))⟩
-    case eql =>
-      match hr with
-      | .congr (.point 0 hn hr₁) hr₂ => exact ⟨_, .single .eql, .single (.point 0 (by grind) (.congr hr₁ hr₂))⟩
-      | .point n hn hr =>
-        grind only [point_arity]
-      | .congrFun (.point 0 hn hr) => exact ⟨_, .single .eql, .single (.point 0 (by grind) (.congrFun hr))⟩
-      | .congrArg hr => exact ⟨_, .single .eql, .single (.point 0 (by grind) (.congrArg hr))⟩
-    case pair =>
-      match hr with
-      | .point 0 hn hr =>
-        exact ⟨_, .single (by constructor), .single (hr.congrFun.mk_point (n := ⟨0, by grind⟩))⟩
-      | .point 1 hn hr =>
-        exact ⟨_, .single (by constructor), .single (.point₂ 1 0 (by grind) (by grind) hr.congrFun hr.congrFun.congrArg)⟩
-      | .point 2 hn hr =>
-        exact ⟨_, .single (by constructor), .single (hr.congrFun.congrFun.mk_point (n := ⟨2, by grind⟩))⟩
-      | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
-        exact ⟨_, .single (by constructor), .single (.point₃ 0 0 0 (by grind) (by grind) (by grind) (.congrFun hr₁) (.congrFun hr₂) (.congr (.congrFun hr₃) (.congrFun hr₂)))⟩
-      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single (by constructor), .single (.point₃ 0 0 0 (by grind) (by grind) (by grind) (.congrFun hr₁) (.congrFun hr₂) (.congrArg (.congrFun hr₂)))⟩
-      | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single (by constructor), .single (.point₂ 0 1 (by grind) (by grind) (.congrFun hr₁) (.congrFun (.congrFun hr₂)))⟩
-      | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single (by constructor), .single (.point₂ 1 0 (by grind) (by grind) (.congrFun hr₁) (.congr (.congrFun hr₂) (.congrFun hr₁)))⟩
-    case evalc =>
-      match hr with
-      | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₃))⟩
-      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single (by constructor), .refl⟩
-      | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
-      | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
-        exact ⟨_, .single (by constructor), .single (.congrFun (.congrFun hr₂))⟩
-      | .point 2 hn hr =>
-        exact ⟨_, .single .evalc, .single hr.congrFun.congrFun⟩
-      | .point 0 hn hr | .point 1 hn hr => exact ⟨_, .single .evalc, .refl⟩
-    case quot =>
-      match hr with
-      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ => exact ⟨_, .single (by constructor), .single hr₂⟩
-      | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
-      | .point 1 hn hr => exact ⟨_, .single (by constructor), .single hr⟩
-    case id | fstc | sndc =>
-      match hr with
-      | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
-    case comp =>
-      match hr with
-      | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ => exact ⟨_, .single (by constructor), .single (.congr hr₁ (.congrFun hr₂))⟩
-      | .point 0 hn hr => exact ⟨_, .single (by constructor), .single hr.congrFun⟩
-      | .point 1 hn hr => exact ⟨_, .single (by constructor), .single hr.congrFun.congrArg⟩
-    case curr =>
-      cases hr with
-      | congr hr₁ hrx =>
-        match hr₁ with
-        | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
-          exact ⟨_, .single (by constructor), .single (.congrArg (.point₂ 0 0 (by grind) (by grind) hr₂ hrx))⟩
-        | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
-          exact ⟨_, .single (by constructor), .single (.congr hr₂ (.point 1 (by grind) hrx))⟩
-        | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
-          exact ⟨_, .single (by constructor), .single (.congr hr₂ (.point₂ 0 0 (by grind) (by grind) hr₁ hrx))⟩
-        | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
-          exact ⟨_, .single (by constructor), .single (.congr hr₃ (.point₂ 0 0 (by grind) (by grind) hr₂ hrx))⟩
-        | .point 0 hn hr => exact ⟨_, .single (by constructor), .single (.congrArg (.point 1 (by grind) hrx))⟩
-        | .point 1 hn hr => exact ⟨_, .single (by constructor), .single (.congrArg (.point₂ 0 0 (by grind) (by grind) hr hrx))⟩
-        | .point 2 hn hr => exact ⟨_, .single (by constructor), .single (.congr hr (.point 1 (by grind) hrx))⟩
-      | congrFun hr =>
-        match hr with
-        | .point₂ 0 0 hn₁ hn₂ hr₁ hr₂ =>
-          exact ⟨_, .single (by constructor), .single (.congrArg (.point 0 (by grind) hr₂))⟩
-        | .point₂ 0 1 hn₁ hn₂ hr₁ hr₂ =>
-          exact ⟨_, .single (by constructor), .single (.congrFun hr₂)⟩
-        | .point₂ 1 0 hn₁ hn₂ hr₁ hr₂ =>
-          exact ⟨_, .single (by constructor), .single (.congr hr₂ (.point 0 (by grind) hr₁))⟩
-        | .point₃ 0 0 0 hn₁ hn₂ hn₃ hr₁ hr₂ hr₃ =>
-          exact ⟨_, .single (by constructor), .single (.congr hr₃ (.point 0 (by grind) hr₂))⟩
-        | .point 0 hn hr => exact ⟨_, .single (by constructor), .refl⟩
-        | .point 1 hn hr => exact ⟨_, .single (by constructor), .single (Red.point 0 (by grind) hr).congrArg⟩
-        | .point 2 hn hr => exact ⟨_, .single (by constructor), .single hr.congrFun⟩
-      | point₂ | point₃ | point => grind
-      | congrArg hr =>
-        exact ⟨_, .single (by constructor), .single (.congrArg (Red.point 1 (by grind) hr))⟩
-    case congrFun hr₂ =>
-      have ⟨_, ha, hb⟩ := ih hr₂
-      exact ⟨_, congrFun'_refl ha, congrFun'_refl hb⟩
-    case congrArg hr => exact ⟨_, .single (.congrArg (by assumption)), .single (.congrFun (by assumption))⟩
+    exact Red.conf_congr_fun_strict hr ih h₂
+
+#check Red.conf_point₂_strict
 
 end Nonlinear
 

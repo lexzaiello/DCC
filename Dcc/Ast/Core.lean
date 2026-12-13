@@ -45,4 +45,8 @@ inductive Expr where
   | subst₂      : Expr  → Expr  → Expr → Expr
   | subst       : Expr  → Expr  → Expr
   | hint        : Expr  → Expr  → Expr
-deriving BEq, DecidableEq, Inhabited
+  | ind_eq      : Expr  → Expr  → Expr  → Expr
+  | w           : Expr  → Expr  → Expr
+  | w_sup       : Expr  → Expr  → Expr
+  | ind_w       : Expr  → Expr  → Expr  → Expr
+deriving BEq, DecidableEq, Inhabited, Lean.ToExpr, Nonempty

@@ -1,7 +1,7 @@
 import Dcc.Attrs
 import Dcc.Ast
 import Dcc.Red.Size
-import Dcc.Red.RelationProp
+import Dcc.Relation
 import Mathlib.Tactic.FinCases
 import Mathlib.Data.Fintype.Basic
 import Mathlib.Tactic.IntervalCases

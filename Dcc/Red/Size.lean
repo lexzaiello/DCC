@@ -23,6 +23,7 @@ namespace Expr
 @[aesop norm (rule_sets := [DccSize]), dcc_size, grind]
 def literal_size (e : Expr) : ℕ :=
   match e with
+  | DCC (=.Rec B C) => B.literal_size + C.literal_size
   | DCC (: A x) => A.literal_size + x.literal_size
   | DCC (Subst A x) => A.literal_size + x.literal_size
   | DCC (Subst A B x) => A.literal_size + B.literal_size + x.literal_size
@@ -38,7 +39,7 @@ def literal_size (e : Expr) : ℕ :=
   | DCC (𝟘.Rec motive) => motive.literal_size
   | DCC (Eql α)  => α.literal_size
   | DCC (=' α)  => α.literal_size
-  | DCC (refl α) => α.literal_size
+  | DCC (Refl α) => α.literal_size
   | DCC Sort _m => 1
   | DCC (Σ α β) => α.literal_size + β.literal_size
   | DCC (Σ' α β) => α.literal_size + β.literal_size
@@ -49,7 +50,7 @@ def literal_size (e : Expr) : ℕ :=
   | DCC (Snd β)    => β.literal_size
   | DCC (Swap B C)    => B.literal_size + C.literal_size
   | DCC (Π α β) => α.literal_size + β.literal_size
-  | DCC (∘ f g)  => f.literal_size + g.literal_size
+  | DCC (∘ f g)  => f.literal_size + g.literal_size + 1
   | DCC (⟨,⟩β a b)   => β.literal_size + a.literal_size + a.literal_size + b.literal_size
   | DCC (!Λ α β x) => α.literal_size + β.literal_size + x.literal_size
   | DCC (Λ α β x) => α.literal_size + β.literal_size + x.literal_size
@@ -69,6 +70,7 @@ theorem literal_size_pos : 0 < literal_size e := by
 @[aesop norm (rule_sets := [DccSize]), dcc_size, grind]
 def size (e : Expr) : ℕ :=
   match e with
+  | DCC (=.Rec B C) => B.size + C.size + 1
   | DCC (: _A x) => x.size + 1
   | DCC (Subst A x) => x.size * A.size.succ
   | DCC (Subst A B x) => A.size + B.size + x.size + 2
@@ -84,7 +86,7 @@ def size (e : Expr) : ℕ :=
   | DCC (𝟘.Rec motive) => motive.size + 1
   | DCC (Eql α)  => α.size + 2
   | DCC (=' α)  => α.size + 2
-  | DCC (refl α) => α.size + 1
+  | DCC (Refl α) => α.size + 1
   | DCC Sort _m => 1
   | DCC (Σ α β) => α.size + β.size + 1
   | DCC (Σ' α β) => α.size + β.size + 2

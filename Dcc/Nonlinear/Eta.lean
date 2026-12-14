@@ -2,6 +2,7 @@ import Dcc.Ast
 import Dcc.Ast.View
 import Dcc.Ast.Points
 import Dcc.Relation
+import Dcc.Nonlinear.Size
 import Mathlib.Tactic.IntervalCases
 
 /-
@@ -34,27 +35,126 @@ We also do η-expansion for Σ. Canonical forms for Σ are: (,B ((Fst B₂) x) (
 namespace Expr
 
 open Dsl in
+inductive ViewCurrReduct : Expr → Type where
+  | quot : ViewCurrReduct (DCC (Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B')) x')))
+  | id   : ViewCurrReduct (DCC (Λ 𝟙 (`𝟙 A') (Snd (`𝟙 A'))))
+
+def view_curr_reduct (e : Expr) : Option (ViewCurrReduct e) :=
+  open Dsl in match e with
+  | (DCC (Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B'₂)) x'))) =>
+    if heq : B'₂ = B' then heq ▸ .some (by constructor) else .none
+  | (DCC (Λ 𝟙 (`𝟙 A') (Snd (`𝟙 A₂')))) =>
+    if heq : A₂' = A' then heq ▸ .some (by constructor) else .none
+  | _ => .none
+
+instance : View ViewCurrReduct where
+  view := view_curr_reduct
+
+open Dsl in
+inductive ViewMkc : Expr → Type where
+  | mk : ViewMkc (DCC (,B x y))
+deriving Repr
+
+open Dsl in
+inductive ViewPi₀ : Expr → Type where
+  | mk : ViewPi₀ (DCC (Π B C))
+deriving Repr
+
+def view_pi₀ (e : Expr) : Option (ViewPi₀ e) :=
+  open Dsl in match e with
+  | (DCC (Π _B _C)) => .some .mk
+  | _ => .none
+
+def view_mkc (e : Expr) : Option (ViewMkc e) :=
+  open Dsl in match e with
+  | (DCC (,_B _x _y)) => .some .mk
+  | _ => .none
+
+instance : View ViewPi₀ where
+  view := view_pi₀
+
+instance : View ViewMkc where
+  view := view_mkc
+
+def no_pi₁ (heq : point_arity e = 1) : ViewPi₀ e → False := by
+  intro h
+  cases h; cases_arity
+
+theorem view_pi_closed_set_points (hn : ViewPi₀ e → False) : ViewPi₀ (e.set_points (e.points.set n x' (h := hlt))) → False := by
+  cases e
+  any_goals (
+    focus
+    try (
+      intro h
+      dcc_simp [point_arity] at hlt
+      first
+      | (
+        interval_cases n
+        any_goals (
+          dcc_simp at h
+          cases h))
+      | (
+        cases hlt
+        any_goals (
+          dcc_simp at h
+          cases h)))
+    done)
+  any_goals (grind [point_arity])
+  case pi => exact (hn (by constructor)).elim
+
+theorem view_pi_closed₂ (hn : ViewPi₀ e → False) : ViewPi₀ (e.set_points ⟨#[x', y'], hlt⟩) → False := by
+  simp at hlt
+  cases e
+  any_goals (simp [point_arity] at hlt)
+  any_goals (
+    dcc_simp
+    intro h
+    cases h)
+  case pi.mk => exact (hn (by constructor)).elim
+
+open Dsl in
 inductive IsPiCanon : Expr → Type
-  | mk : IsPiCanon (DCC ((Π (`𝟙 A) (`𝟙 B)) ∗))
+  | mk : IsPiCanon (DCC ((Π ((Λ 𝟙 (`𝟙 𝟙) (`(Σ 𝟙 (`𝟙 𝟙)) A)) ∗) (Λ 𝟙 (`𝟙 A) (∘ B (Snd (`𝟙 A))))) ∗))
+
+open Dsl in
+inductive IsPiCanonFn : Expr → Type
+  | mk : IsPiCanonFn (DCC (Π ((Λ 𝟙 (`𝟙 𝟙) (`(Σ 𝟙 (`𝟙 𝟙)) A)) ∗) (Λ 𝟙 (`𝟙 A) (∘ B (Snd (`𝟙 A))))))
 
 open Dsl in
 inductive IsDoubleArrow : Expr → Type
-  | mk : IsDoubleArrow (DCC ((Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂)))) ∗))
+  | mk : IsDoubleArrow (DCC (Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂)))))
 
 open Dsl in
 inductive IsMkcCanon : Expr → Type
   | mk : IsMkcCanon (DCC (,B ((Fst B) (,B x y)) ((Snd B) (,B x y))))
 
+@[dcc_rel]
 def is_pi_canon (e : Expr) : Option (IsPiCanon e) :=
   open Dsl in match e with
-  | (DCC ((Π (`𝟙 A) (`𝟙 B)) ∗)) => .some (by constructor)
+  | (DCC ((Π ((Λ 𝟙 (`𝟙 𝟙) (`(Σ 𝟙 (`𝟙 𝟙)) A)) ∗) (Λ 𝟙 (`𝟙 A₃) (∘ B (Snd (`𝟙 A₄))))) ∗)) =>
+    if heq : (DCC ((Π ((Λ 𝟙 (`𝟙 𝟙) (`(Σ 𝟙 (`𝟙 𝟙)) A)) ∗) (Λ 𝟙 (`𝟙 A₃) (∘ B (Snd (`𝟙 A₄))))) ∗))
+       = (DCC ((Π ((Λ 𝟙 (`𝟙 𝟙) (`(Σ 𝟙 (`𝟙 𝟙)) A)) ∗) (Λ 𝟙 (`𝟙 A) (∘ B (Snd (`𝟙 A))))) ∗)) then
+       heq ▸ .some (by constructor)
+     else .none
   | _ => .none
 
+@[dcc_rel]
+def is_pi_canon_fn (e : Expr) : Option (IsPiCanonFn e) :=
+  open Dsl in match e with
+  | (DCC (Π ((Λ 𝟙 (`𝟙 𝟙) (`(Σ 𝟙 (`𝟙 𝟙)) A)) ∗) (Λ 𝟙 (`𝟙 A₃) (∘ B (Snd (`𝟙 A₄)))))) =>
+    if heq : (DCC (Π ((Λ 𝟙 (`𝟙 𝟙) (`(Σ 𝟙 (`𝟙 𝟙)) A)) ∗) (Λ 𝟙 (`𝟙 A₃) (∘ B (Snd (`𝟙 A₄))))))
+       = (DCC (Π ((Λ 𝟙 (`𝟙 𝟙) (`(Σ 𝟙 (`𝟙 𝟙)) A)) ∗) (Λ 𝟙 (`𝟙 A) (∘ B (Snd (`𝟙 A)))))) then
+       heq ▸ .some (by constructor)
+     else .none
+  | _ => .none
+
+@[dcc_rel]
 def is_double_arrow (e : Expr) : Option (IsDoubleArrow e) :=
   open Dsl in match e with
-  | (DCC ((Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂)))) ∗)) => .some (by constructor)
+  | (DCC (Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂))))) => .some (by constructor)
   | _ => .none
 
+@[dcc_rel]
 def is_mkc_canon (e : Expr) : Option (IsMkcCanon e) :=
   open Dsl in match e with
   | (DCC (,B ((Fst B₂) (,B₃ x y)) ((Snd B₄) (,B₅ x₂ y₂)))) =>
@@ -66,6 +166,9 @@ def is_mkc_canon (e : Expr) : Option (IsMkcCanon e) :=
 instance : View IsPiCanon where
   view := is_pi_canon
 
+instance : View IsPiCanonFn where
+  view := is_pi_canon_fn
+
 instance : View IsDoubleArrow where
   view := is_double_arrow
 
@@ -76,43 +179,35 @@ open Dsl in
 inductive IsEtaRedex : Expr → Type
   | quot         : IsEtaRedex (DCC (`B x))
   | id           : IsEtaRedex (DCC (Id A))
-  | double_arrow : IsEtaRedex (DCC ((Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂)))) ∗))
+  | double_arrow : IsEtaRedex (DCC (Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂)))))
   | pi_eta       : (hn : IsPiCanon (DCC ((Π B C) x)) → False)
     → IsEtaRedex (DCC ((Π B C) x))
-  | mkc_eta      : (hn : IsMkcCanon (DCC (,B x y)) → False)
-    → IsEtaRedex (DCC (,B x y))
 
+@[dcc_rel]
 def is_eta_redex (e : Expr) : Option (IsEtaRedex e) :=
   open Dsl in match e with
   | (DCC (`B x))
   | (DCC (Id A)) => .some (by constructor)
   | (DCC ((Π B C) x)) =>
     match View.view' (r := IsPiCanon) (DCC ((Π B C) x)) with
-    | .inl (.mk (A := A) (B := B)) =>
-      match View.view (r := IsDoubleArrow) (DCC ((Π (`𝟙 A) (`𝟙 B)) ∗)) with
-      | .some .mk => .some .double_arrow
-      | .none => .none
+    | .inl (.mk (A := A) (B := B)) => .none
     | .inr ⟨hn⟩ => .some (.pi_eta hn)
-  | (DCC (,B x y)) =>
-    match View.view' (r := IsMkcCanon) _ with
-    | .inr ⟨hn⟩ => .some (.mkc_eta hn)
-    | .inl _ => .none
+  | (DCC (Π B C)) =>
+    match View.view (r := IsDoubleArrow) (DCC (Π B C)) with
+    | .some .mk => .some .double_arrow
+    | .none => .none
   | _ => .none
 
 open Dsl in
+@[dcc_rel]
 def IsEtaRedex.complete (h : IsEtaRedex e) : is_eta_redex e = .some h := by
   cases h
   case quot | id => simp [is_eta_redex]
   case double_arrow A A₂ B₂ C₂ x₂ =>
-    let h₁ : IsDoubleArrow (DCC ((Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂)))) ∗)) := .mk
-    let h₂ : IsPiCanon (DCC ((Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂)))) ∗)) := .mk
-    simp [is_eta_redex, View.complete' _ h₂, View.view, is_double_arrow]
-    grind
+    let h₁ : IsDoubleArrow (DCC (Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂))))) := .mk
+    simp [is_eta_redex, View.view, is_double_arrow]
   case pi_eta B C x hn =>
     have heq := View.complete'' (r := IsPiCanon) ⟨hn⟩
-    simp [is_eta_redex, heq]
-  case mkc_eta B x y hn =>
-    have heq := View.complete'' (r := IsMkcCanon) ⟨hn⟩
     simp [is_eta_redex, heq]
 
 instance : View IsEtaRedex := ⟨is_eta_redex, IsEtaRedex.complete⟩
@@ -121,24 +216,11 @@ open Dsl in
 inductive RedEta    : Expr → Expr → Prop
   | quot             : RedEta (DCC (`B x)) (DCC ((Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x)) ∗))
   | id               : RedEta (DCC (Id A)) (DCC ((Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A))) ∗))
-  | double_arrow     : RedEta (DCC ((Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂)))) ∗))
-                              (DCC ((Π (`𝟙 A) (`𝟙 (Π (`A (B₂ x₂)) (`A (C₂ x₂))))) ∗))
-  | pi_cong₀         : RedEta τ τ' → RedEta (DCC (Π (`τ A) (`τ B))) (DCC (Π (`τ' A) (`τ' B)))
-  | pi_cong₁         : RedEta A A' → RedEta (DCC (Π (`τ A) (`τ B))) (DCC (Π (`τ A') (`τ B)))
-  | pi_cong₂         : RedEta B B' → RedEta (DCC (Π (`τ A) (`τ B))) (DCC (Π (`τ A) (`τ B')))
   | pi_eta           : (hn : IsPiCanon (DCC ((Π B C) x)) → False)
     → RedEta (DCC ((Π B C) x)) (DCC ((Π (`𝟙 (B x)) (`𝟙 (C x))) ∗))
-  | mkc_eta          : (hn : IsMkcCanon (DCC (,B x y)) → False)
-    → RedEta (DCC (,B x y)) (DCC (,B ((Fst B) (,B x y)) ((Snd B) (,B x y))))
-  | mkc_cong₁        : RedEta B B'
-    → RedEta (DCC (,B ((Fst B) (,B x y)) ((Snd B) (,B x y))))
-             (DCC (,B' ((Fst B') (,B' x y)) ((Snd B') (,B' x y))))
-  | mkc_cong₂        : RedEta x x'
-    → RedEta (DCC (,B ((Fst B) (,B x y)) ((Snd B) (,B x y))))
-             (DCC (,B ((Fst B) (,B x' y)) ((Snd B) (,B x' y))))
-  | mkc_cong₃        : RedEta y y'
-    → RedEta (DCC (,B ((Fst B) (,B x y)) ((Snd B) (,B x y))))
-             (DCC (,B ((Fst B) (,B x y')) ((Snd B) (,B x y'))))
+  | mkc_cong₁        : RedEta B B' → RedEta (DCC (,B x y)) (DCC (,B' x y))
+  | mkc_cong₂        : RedEta x x' → RedEta (DCC (,B x y)) (DCC (,B x' y))
+  | mkc_cong₃        : RedEta y y' → RedEta (DCC (,B x y)) (DCC (,B x y'))
   | curr_quot_cong₁  : RedEta B B' → RedEta (DCC (Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x))) (DCC (Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B')) x)))
   | curr_quot_cong₂  : RedEta x x' → RedEta (DCC (Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x))) (DCC (Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x')))
   | curr_id_cong     : RedEta A A' → RedEta (DCC (Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A)))) (DCC (Λ 𝟙 (`𝟙 A') (Snd (`𝟙 A'))))
@@ -154,28 +236,14 @@ open Dsl in
 inductive ParRedEta : Expr → Expr → Prop
   | quot            : ParRedEta B B' → ParRedEta x x' → ParRedEta (DCC (`B x)) (DCC ((Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B')) x')) ∗))
   | id              : ParRedEta A A' → ParRedEta (DCC (Id A)) (DCC ((Λ 𝟙 (`𝟙 A') (Snd (`𝟙 A'))) ∗))
-  | double_arrow    : ParRedEta A A'
-    → ParRedEta A₂ A₂'
-    → ParRedEta B₂ B₂'
-    → ParRedEta C₂ C₂'
-    → ParRedEta x₂ x₂'
-    → ParRedEta (DCC ((Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂)))) ∗))
-             (DCC ((Π (`𝟙 A') (`𝟙 (Π (`A' (B₂' x₂')) (`A' (C₂' x₂'))))) ∗))
-  | pi_cong         : ParRedEta τ τ' → ParRedEta A A' → ParRedEta B B' → ParRedEta (DCC (Π (`τ A) (`τ B))) (DCC (Π (`τ' A') (`τ' B')))
   | mkc_cong        : ParRedEta B B'
     → ParRedEta x x'
     → ParRedEta y y'
-    → ParRedEta (DCC (,B ((Fst B) (,B x y)) ((Snd B) (,B x y))))
-                (DCC (,B' ((Fst B') (,B' x' y')) ((Snd B') (,B' x' y'))))
+    → ParRedEta (DCC (,B x y)) (DCC (,B' x' y'))
   | pi_eta          : (hn : IsPiCanon (DCC ((Π B C) x)) → False)
     → ParRedEta (DCC (B x)) A'
     → ParRedEta (DCC (C x)) B'
     → ParRedEta (DCC ((Π B C) x)) (DCC ((Π (`𝟙 A') (`𝟙 B')) ∗))
-  | mkc_eta          : (hn : IsMkcCanon (DCC (,B x y)) → False)
-    → ParRedEta B B'
-    → ParRedEta x x'
-    → ParRedEta y y'
-    → ParRedEta (DCC (,B x y)) (DCC (,B' ((Fst B') (,B' x' y')) ((Snd B') (,B' x' y'))))
   | curr_quot_cong  : ParRedEta B B' → ParRedEta x x' → ParRedEta (DCC (Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x))) (DCC (Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B')) x')))
   | curr_id_cong    : ParRedEta A A' → ParRedEta (DCC (Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A)))) (DCC (Λ 𝟙 (`𝟙 A') (Snd (`𝟙 A'))))
   | refl_hole       : ParRedEta (DCC (hole _n)) (DCC (hole _n))
@@ -200,33 +268,16 @@ inductive ParRedEta : Expr → Expr → Prop
 open Dsl in
 inductive DevelEta : Expr → Expr → Prop
   | quot            : DevelEta B B' → DevelEta x x' → DevelEta (DCC (`B x)) (DCC ((Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B')) x')) ∗))
-  | id              : DevelEta A A' → DevelEta (DCC (Id A)) (DCC ((Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A'))) ∗))
-  | double_arrow    : DevelEta A A'
-    → DevelEta A₂ A₂'
-    → DevelEta B₂ B₂'
-    → DevelEta C₂ C₂'
-    → DevelEta x₂ x₂'
-    → DevelEta (DCC ((Π (`𝟙 A) (`𝟙 (`A₂ ((Π B₂ C₂) x₂)))) ∗))
-             (DCC ((Π (`𝟙 A') (`𝟙 (Π (`A' (B₂' x₂')) (`A' (C₂' x₂'))))) ∗))
-  | pi_cong         : DevelEta τ τ' → DevelEta A A' → DevelEta B B' → DevelEta (DCC (Π (`τ A) (`τ B))) (DCC (Π (`τ' A') (`τ' B')))
+  | id              : DevelEta A A' → DevelEta (DCC (Id A)) (DCC ((Λ 𝟙 (`𝟙 A') (Snd (`𝟙 A'))) ∗))
+  | pi_cong         : (IsDoubleArrow (DCC (Π B C)) → False) → DevelEta B B' → DevelEta C C' → DevelEta (DCC (Π B C)) (DCC (Π B' C'))
   | pi_eta          : (hn : IsPiCanon (DCC ((Π B C) x)) → False)
     → DevelEta (DCC (B x)) A'
     → DevelEta (DCC (C x)) B'
-    → DevelEta (DCC ((Π B C) x)) (DCC ((Π (`𝟙 A') (`𝟙 B')) ∗))
-  | mkc_eta          : (hn : IsMkcCanon (DCC (,B x y)) → False)
-    → DevelEta B B'
-    → DevelEta x x'
-    → DevelEta y y'
-    → DevelEta (DCC (,B x y)) (DCC (,B' ((Fst B') (,B' x' y')) ((Snd B') (,B' x' y'))))
-  | mkc_cong        : DevelEta B B'
-    → DevelEta B₂ B₂'
-    → DevelEta B₃ B₃'
-    → DevelEta B₄ B₄'
-    → DevelEta B₅ B₅'
-    → DevelEta x x'
-    → DevelEta y y'
-    → DevelEta (DCC (,B ((Fst B₂) (,B₃ x y)) ((Snd B₄) (,B₅ x y))))
-                (DCC (,B' ((Fst B₂') (,B₃' x' y')) ((Snd B₄') (,B₅' x' y'))))
+    → DevelEta (DCC ((Π B C) x)) (DCC ((Π ((Λ 𝟙 (`𝟙 𝟙) (`(Σ 𝟙 (`𝟙 𝟙)) A')) ∗) ((Λ 𝟙 (`𝟙 𝟙) (`(Σ 𝟙 (`𝟙 𝟙)) B')) ∗)) ∗))
+  | curr_quot_cong  : DevelEta B B' → DevelEta x x' → DevelEta (DCC (Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x))) (DCC (Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B')) x')))
+  | curr_id_cong    : DevelEta A A' → DevelEta (DCC (Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A)))) (DCC (Λ 𝟙 (`𝟙 A') (Snd (`𝟙 A'))))
+  | mkc_cong        : DevelEta B B' → DevelEta x x' → DevelEta y y'
+    → DevelEta (DCC (,B x y)) (DCC (,B' x' y'))
   | refl_hole       : DevelEta (DCC (hole _n)) (DCC (hole _n))
   | refl_subst      : DevelEta (DCC (Subst A x)) (DCC (Subst A x))
   | refl_sort       : DevelEta (DCC (Sort u)) (DCC (Sort u))
@@ -241,12 +292,16 @@ inductive DevelEta : Expr → Expr → Prop
     → (heq : point_arity e = 1)
     → DevelEta (e.points.get ⟨0, by simp [heq]⟩) x'
     → DevelEta e (e.set_points ⟨#[x'], by simp [heq]⟩)
-  | point₂          : (IsEtaRedex e → False)
+  | point₂          : (ViewPi₀ e → False)
+    → (IsEtaRedex e → False)
     → (heq : point_arity e = 2)
     → DevelEta (e.points.get ⟨0, by simp [heq]⟩) x'
     → DevelEta (e.points.get ⟨1, by simp [heq]⟩) y'
     → DevelEta e (e.set_points ⟨#[x', y'], by simp [heq]⟩)
-  | refl_point₃     : (heq : point_arity e = 3) → DevelEta e e
+  | refl_point₃     : (hn₁ : ViewMkc e → False)
+    → (hn₂ : ViewCurrReduct e → False)
+    → (heq : point_arity e = 3)
+    → DevelEta e e
 
 scoped syntax gen_dcc "→η" gen_dcc  : term
 scoped syntax gen_dcc "⇒η" gen_dcc  : term
@@ -282,42 +337,35 @@ theorem congr_arg_eta (hr : x ↠η x') : (f x) ↠η (f x') := by
     exact ih.trans (.single (.congr_arg hr))
 
 open Dsl in
-theorem pi_cong₀' (hrt₁ : τ ↠η τ') : (Π (`τ A) (`τ B)) ↠η (Π (`τ' A) (`τ' B)) := by
+theorem pi_cong₁' (hrt₁ : B ↠η B') : (Π B C) ↠η (Π B' C) := by
   induction hrt₁ using Relation.ReflTransGen.head_induction_on with
   | refl => exact .refl
   | head hr hrt a_ih =>
-    exact .trans (.single (.pi_cong₀ hr)) a_ih
+    exact .trans (.single (.point (n := 0) (by point_arity) (by point_arity) hr)) a_ih
 
 open Dsl in
-theorem pi_cong₁' (hrt₁ : A ↠η A') : (Π (`τ A) (`τ B)) ↠η (Π (`τ A') (`τ B)) := by
+theorem pi_cong₂' (hrt₁ : C ↠η C') : (Π B C) ↠η (Π B C') := by
   induction hrt₁ using Relation.ReflTransGen.head_induction_on with
   | refl => exact .refl
   | head hr hrt a_ih =>
-    exact .trans (.single (.pi_cong₁ hr)) a_ih
+    exact .trans (.single (.point (n := 1) (by point_arity) (by point_arity) hr)) a_ih
 
 open Dsl in
-theorem pi_cong₂' (hrt₁ : B ↠η B') : (Π (`τ A) (`τ B)) ↠η (Π (`τ A) (`τ B')) := by
-  induction hrt₁ using Relation.ReflTransGen.head_induction_on with
-  | refl => exact .refl
-  | head hr hrt a_ih =>
-    exact .trans (.single (.pi_cong₂ hr)) a_ih
-
-open Dsl in
-theorem mkc_cong₁' (hrt₁ : B ↠η B') : (,B ((Fst B) (,B x y)) ((Snd B) (,B x y))) ↠η (,B' ((Fst B') (,B' x y)) ((Snd B') (,B' x y))) := by
+theorem mkc_cong₁' (hrt₁ : B ↠η B') : (,B x y) ↠η (,B' x y) := by
   induction hrt₁ using Relation.ReflTransGen.head_induction_on with
   | refl => exact .refl
   | head hr hrt a_ih =>
     exact .trans (.single (.mkc_cong₁ hr)) a_ih
 
 open Dsl in
-theorem mkc_cong₂' (hrt₁ : x ↠η x') : (,B ((Fst B) (,B x y)) ((Snd B) (,B x y))) ↠η (,B ((Fst B) (,B x' y)) ((Snd B) (,B x' y))) := by
+theorem mkc_cong₂' (hrt₁ : x ↠η x') : (,B x y) ↠η (,B x' y) := by
   induction hrt₁ using Relation.ReflTransGen.head_induction_on with
   | refl => exact .refl
   | head hr hrt a_ih =>
     exact .trans (.single (.mkc_cong₂ hr)) a_ih
 
 open Dsl in
-theorem mkc_cong₃' (hrt₁ : y ↠η y') : (,B ((Fst B) (,B x y)) ((Snd B) (,B x y))) ↠η (,B ((Fst B) (,B x y')) ((Snd B) (,B x y'))) := by
+theorem mkc_cong₃' (hrt₁ : y ↠η y') : (,B x y) ↠η (,B x y') := by
   induction hrt₁ using Relation.ReflTransGen.head_induction_on with
   | refl => exact .refl
   | head hr hrt a_ih =>
@@ -396,14 +444,45 @@ end Relation
 namespace Expr
 
 theorem ParRedEta.refl : A ⇒η A := by
-  induction A
-  <;> (
+  induction heq : A
+  case app f x ih₁ ih₂ =>
+    have hlt₁ : literal_size f < literal_size (DCC (f x)) := by
+      have x_pos := literal_size_pos (e := x)
+      match heq_x : literal_size x with
+      | .zero | .succ _n => grind
+    have hlt₂ : literal_size x < literal_size (DCC (f x)) := by
+      have f_pos := literal_size_pos (e := f)
+      match heq_f : literal_size f with
+      | .zero | .succ _n => grind
     constructor
-    try (any_goals (assumption))
-    try rfl)
+    <;> exact .refl
+  case pi B C ih₁ ih₂ =>
+    vars_decreasing [B, C] in A with [heq]
+    constructor
+    <;> (first | exact .refl | rfl)
+  any_goals (
+    focus
+    try (
+      cases heq
+      constructor
+      try (any_goals (assumption))
+      try rfl)
+    done)
+  any_goals (
+    focus
+    try (
+      vars_decreasing [A.points.get ⟨0, by grind⟩, A.points.get ⟨1, by grind⟩, A.points.get ⟨2, by grind⟩, A.points.get ⟨3, by grind⟩] in A with [heq]
+      constructor
+      any_goals (exact ParRedEta.refl)
+      try (any_goals (rfl))))
+termination_by A.literal_size
 
 theorem RedEta.to_par_red (h : A →η B) : A ⇒η B := by
   induction h
+  case mkc_cong₁ =>
+    constructor
+    any_goals (assumption)
+    any_goals (exact .refl)
   case congr_fun a_ih =>
     exact .congr a_ih .refl
   case congr_arg a_ih =>
@@ -459,30 +538,6 @@ theorem ParRedEta.to_red_star (h : A ⇒η B) : A ↠η B := by
     · exact .single (by constructor)
     · apply Relation.ReflTransGen.congr_fun_eta
       · exact ih.curr_id_cong₁'
-  case double_arrow =>
-    expose_names
-    apply Relation.ReflTransGen.trans
-    · exact .single (by constructor)
-    · apply Relation.ReflTransGen.congr_fun_eta
-      · apply Relation.ReflTransGen.trans
-        · exact a_ih.pi_cong₁'
-        · apply Relation.ReflTransGen.pi_cong₂'
-          · apply Relation.ReflTransGen.trans
-            · exact a_ih.pi_cong₀'
-            · apply Relation.ReflTransGen.trans
-              · exact a_ih_2.congr_fun_eta.pi_cong₁'
-              · apply Relation.ReflTransGen.trans
-                · exact a_ih_4.congr_arg_eta.pi_cong₁'
-                · apply Relation.ReflTransGen.trans
-                  · exact a_ih_3.congr_fun_eta.pi_cong₂'
-                  · exact a_ih_4.congr_arg_eta.pi_cong₂'
-  case pi_cong ih₁ ih₂ ih₃ =>
-    expose_names
-    apply Relation.ReflTransGen.trans
-    · exact ih₁.pi_cong₀'
-    · apply Relation.ReflTransGen.trans
-      · exact ih₂.pi_cong₁'
-      · exact ih₃.pi_cong₂'
   case mkc_cong ih₁ ih₂ ih₃ =>
     apply Relation.ReflTransGen.trans
     · exact ih₁.mkc_cong₁'
@@ -492,17 +547,12 @@ theorem ParRedEta.to_red_star (h : A ⇒η B) : A ↠η B := by
   case pi_eta hn hr₁ hr₂ ih₁ ih₂ =>
     apply Relation.ReflTransGen.trans
     · exact .single (by constructor; assumption)
-    · apply Relation.ReflTransGen.trans
-      · exact ih₁.pi_cong₁'.congr_fun_eta
-      · exact ih₂.pi_cong₂'.congr_fun_eta
-  case mkc_eta ih₁ ih₂ ih₃ =>
-    apply Relation.ReflTransGen.trans
-    · exact .single (by constructor; assumption)
-    · apply Relation.ReflTransGen.trans
-      · exact ih₁.mkc_cong₁'
+    · apply Relation.ReflTransGen.congr_fun_eta
       · apply Relation.ReflTransGen.trans
-        · exact ih₂.mkc_cong₂'
-        · exact ih₃.mkc_cong₃'
+        · apply Relation.ReflTransGen.pi_cong₁'
+          exact Relation.ReflTransGen.mk_point'_eta (n := 1) ih₁
+        · apply Relation.ReflTransGen.pi_cong₂'
+          exact Relation.ReflTransGen.mk_point'_eta (n := 1) ih₂
   case curr_quot_cong ih₁ ih₂ =>
     apply Relation.ReflTransGen.trans
     · exact ih₁.curr_quot_cong₁'
@@ -532,397 +582,196 @@ theorem ParRedEta.to_red_star (h : A ⇒η B) : A ↠η B := by
 
 end Expr
 
-/-namespace Expr
+namespace Relation
 
-open Dsl in
-inductive IsEtaReductFn : Expr → Type
-  | quot : IsEtaReductFn (DCC (Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x)))
-  | id   : IsEtaReductFn (DCC (Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A))))
+namespace ReflTransGen
 
-open Dsl in
-inductive IsEtaReduct : Expr → Type
-  | quot : IsEtaReduct (DCC ((Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x)) ∗))
-  | id   : IsEtaReduct (DCC ((Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A))) ∗))
+open Expr
 
-open Dsl in
-inductive IsEtaRedex : Expr → Type
-  | quot : IsEtaRedex (DCC (`B x))
-  | id   : IsEtaRedex (DCC (Id A))
+theorem eta_to_par_red (h : A ↠η B) : A ⇒η* B := by
+  induction h using head_induction_on with
+  | refl =>
+    exact .refl
+  | head hr hrt a_ih =>
+    have hr' := hr.to_par_red
+    exact .trans (.single hr') a_ih
 
-def is_eta_reduct (e : Expr) : Option (IsEtaReduct e) :=
-  open Dsl in match e with
-  | (DCC ((Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B₂)) _x)) ∗)) =>
-    if heq : B₂ = B then
-      heq ▸ .some .quot
-    else .none
-  | (DCC ((Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A₂))) ∗)) =>
-    if heq : A₂ = A then
-      heq ▸ .some .id
-    else .none
-  | _ => .none
+theorem to_red_eta (h : A ⇒η* B) : A ↠η B := by
+  induction h using head_induction_on with
+  | refl =>
+    exact .refl
+  | head hr hrt a_ih =>
+    have hr' := hr.to_red_star
+    exact .trans hr' a_ih
 
-def is_eta_reduct_fn (e : Expr) : Option (IsEtaReductFn e) :=
-  open Dsl in match e with
-  | (DCC (Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B₂)) _x))) =>
-    if heq : B₂ = B then
-      heq ▸ .some .quot
-    else .none
-  | (DCC (Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A₂)))) =>
-    if heq : A₂ = A then
-      heq ▸ .some .id
-    else .none
-  | _ => .none
+end ReflTransGen
 
-def is_eta_redex (e : Expr) : Option (IsEtaRedex e) :=
-  open Dsl in match e with
-  | DCC (Id A) | DCC (`B x) => .some (by constructor)
-  | _ => .none
+end Relation
 
-instance : View IsEtaReduct where
-  view := is_eta_reduct
+namespace Expr
 
-instance : View IsEtaReductFn where
-  view := is_eta_reduct_fn
+scoped syntax "*η" gen_dcc+ : term
 
-instance : View IsEtaRedex where
-  view := is_eta_redex
-
-/-
-η-expansion with (Λ
-
-Be careful not to run this twice. This will blow up infinitely
-without proper bounds, so normal forms are defined explicitly.
--/
-open Dsl in
-inductive RedEta : Expr → Expr → Prop
-  | quot            : RedEta (DCC (`B x)) (DCC ((Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x)) ∗))
-  | id              : RedEta (DCC (Id A)) (DCC ((Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A))) ∗))
-  | point           : (n : ℕ)
-    → (h  : n < point_arity e)
-    → (hn : IsEtaRedex (e.points.get ⟨n, h⟩) → False)
-    → RedEta ((points e).get ⟨n, h⟩) p'
-    → RedEta e (e.set_points ((points e).set n p'))
-  | point'          : (n : ℕ)
-    → (h   : n < point_arity e)
-    → (heq : IsEtaRedex (e.points.get ⟨n, h⟩))
-    → (j   : ℕ)
-    → (hlt : j < point_arity (e.points.get ⟨n, h⟩))
-    → RedEta (((points e).get ⟨n, h⟩).points.get ⟨j, hlt⟩) p'
-    → RedEta e (e.set_points ((points e).set n ((e.points.get ⟨n, h⟩).set_points ((e.points.get ⟨n, h⟩).points.set j p'))))
-  | congr_fun       : RedEta f f' → RedEta (DCC (f x)) (DCC (f' x))
-  | congr_arg       : RedEta x x' → RedEta (DCC (f x)) (DCC (f x'))
-
-open Dsl in
-inductive ParRedEta : Expr → Expr → Prop
-  | quot            : ParRedEta B B' → ParRedEta x x' → ParRedEta (DCC (`B x)) (DCC ((Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B')) x')) ∗))
-  | id              : ParRedEta A A' → ParRedEta (DCC (Id A)) (DCC ((Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A'))) ∗))
-  | point₁          : (heq : point_arity e = 1)
-    → (hn : IsEtaRedex (e.points.get ⟨0, by simp [heq]⟩) → False)
-    → ParRedEta (e.points.get ⟨0, by simp [heq]⟩) x'
-    → ParRedEta e (e.set_points ⟨#[x'], by simp [heq]⟩)
-  | point₁a         : (heq : point_arity e = 1)
-    → (h : IsEtaRedex (e.points.get ⟨0, by simp [heq]⟩))
-    → RedEta (((points e).get ⟨0, by simp [heq]⟩).points.get ⟨j, hlt⟩) p'
-  | point₂          : (IsEtaReductFn e → False)
-    → (heq : point_arity e = 2)
-    → ParRedEta (e.points.get ⟨0, by simp [heq]⟩) x'
-    → ParRedEta (e.points.get ⟨1, by simp [heq]⟩) y'
-    → ParRedEta e (e.set_points ⟨#[x', y'], by simp [heq]⟩)
-  | point₃          : (IsEtaReductFn e → False)
-    → (heq : point_arity e = 3)
-    → ParRedEta (e.points.get ⟨0, by simp [heq]⟩) x'
-    → ParRedEta (e.points.get ⟨1, by simp [heq]⟩) y'
-    → ParRedEta (e.points.get ⟨2, by simp [heq]⟩) z'
-    → ParRedEta e (e.set_points ⟨#[x', y', z'], by simp [heq]⟩)
-  | refl_hole       : ParRedEta (DCC (hole _n)) (DCC (hole _n))
-  | refl_subst      : ParRedEta (DCC (Subst A x)) (DCC (Subst A x))
-  | refl_sort       : ParRedEta (DCC (Sort u)) (DCC (Sort u))
-  | refl_top        : ParRedEta (DCC 𝟙) (DCC 𝟙)
-  | refl_bot        : ParRedEta (DCC 𝟘) (DCC 𝟘)
-  | refl_tintro     : ParRedEta (DCC ∗) (DCC ∗)
-  | refl_bool       : ParRedEta (DCC 𝟚) (DCC 𝟚)
-  | refl_true       : ParRedEta (DCC 𝟙₂) (DCC 𝟙₂)
-  | refl_false      : ParRedEta (DCC 𝟘₂) (DCC 𝟘₂)
-  | congr           : ParRedEta f f' → ParRedEta x x' → ParRedEta (DCC (f x)) (DCC (f' x'))
-  | congr_quot      : ParRedEta B B' → ParRedEta x x' → ParRedEta (DCC ((Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x)) ∗)) (DCC ((Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B')) x')) ∗))
-  | congr_id        : ParRedEta A A' → ParRedEta (DCC ((Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A))) ∗)) (DCC ((Λ 𝟙 (`𝟙 A') (Snd (`𝟙 A'))) ∗))
-
-open Dsl in
-inductive Devel : Expr → Expr → Prop
-  | quot            : Devel B B' → Devel x x' → Devel (DCC (`B x)) (DCC ((Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B')) x')) ∗))
-  | id              : Devel A A' → Devel (DCC (Id A)) (DCC ((Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A'))) ∗))
-  | point₁          : (hn : IsEtaRedex e → False)
-    → (IsEtaReductFn e → False)
-    → (heq : point_arity e = 1) → Devel (e.points.get ⟨0, by simp [heq]⟩) x' → Devel e (e.set_points ⟨#[x'], by simp [heq]⟩)
-  | point₂          : (hn : IsEtaRedex e → False)
-    → (IsEtaReductFn e → False)
-    → (heq : point_arity e = 2)
-    → Devel (e.points.get ⟨0, by simp [heq]⟩) x'
-    → Devel (e.points.get ⟨1, by simp [heq]⟩) y'
-    → Devel e (e.set_points ⟨#[x', y'], by simp [heq]⟩)
-  | point₃          : (hn : IsEtaRedex e → False)
-    → (IsEtaReductFn e → False)
-    → (heq : point_arity e = 3)
-    → Devel (e.points.get ⟨0, by simp [heq]⟩) x'
-    → Devel (e.points.get ⟨1, by simp [heq]⟩) y'
-    → Devel (e.points.get ⟨2, by simp [heq]⟩) z'
-    → Devel e (e.set_points ⟨#[x', y', z'], by simp [heq]⟩)
-  | refl_hole       : Devel (DCC (hole _n)) (DCC (hole _n))
-  | refl_subst      : Devel (DCC (Subst A x)) (DCC (Subst A x))
-  | refl_sort       : Devel (DCC (Sort u)) (DCC (Sort u))
-  | refl_top        : Devel (DCC 𝟙) (DCC 𝟙)
-  | refl_bot        : Devel (DCC 𝟘) (DCC 𝟘)
-  | refl_tintro     : Devel (DCC ∗) (DCC ∗)
-  | refl_bool       : Devel (DCC 𝟚) (DCC 𝟚)
-  | refl_true       : Devel (DCC 𝟙₂) (DCC 𝟙₂)
-  | refl_false      : Devel (DCC 𝟘₂) (DCC 𝟘₂)
-  | congr           : Devel f f' → Devel x x' → Devel (DCC (f x)) (DCC (f' x'))
-  | congr_quot      : Devel B B' → Devel x x' → Devel (DCC (Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x))) (DCC (Λ 𝟙 (`𝟙 B') (`(Σ 𝟙 (`𝟙 B')) x')))
-  | congr_id        : Devel A A' → Devel (DCC (Λ 𝟙 (`𝟙 A) (Snd (`𝟙 A)))) (DCC (Λ 𝟙 (`𝟙 A') (Snd (`𝟙 A'))))
-
-scoped syntax gen_dcc "→η" gen_dcc  : term
-scoped syntax gen_dcc "⇒η" gen_dcc  : term
-scoped syntax gen_dcc "↠η" gen_dcc  : term
-scoped syntax gen_dcc "⇒η*" gen_dcc : term
-
-open Dsl in
 macro_rules
-  | `(term| $A:gen_dcc →η $B:gen_dcc) => `(RedEta (DCC $A) (DCC $B))
-  | `(term| $A:gen_dcc ⇒η $B:gen_dcc) => `(ParRedEta (DCC $A) (DCC $B))
-  | `(term| $A:gen_dcc ↠η $B:gen_dcc) => `(Relation.ReflTransGen RedEta (DCC $A) (DCC $B))
-  | `(term| $A:gen_dcc ⇒η* $B:gen_dcc) => `(Relation.ReflTransGen ParRedEta (DCC $A) (DCC $B))
+  | `(term| *η $A:gen_dcc $B:gen_dcc) => `(DevelEta (DCC $A) (DCC $B))
 
-open Dsl in
-theorem RedEta.inv_quot (hr : A →η A') (heq : A' = (DCC (`B x))) : (∃ B₀, A = (DCC (`B₀ x))) ∨ (∃ x₀, A = (DCC (`B x₀))) := by
-  induction hr
-  any_goals (cases heq)
-  case point =>
+def DevelEta.literal_size (A x x' : Expr) (_h : *η x x') (hlt : x.literal_size < A.literal_size := by cases_lit_size *) : x.literal_size < A.literal_size := hlt
+
+--theorem IsEtaRedex.elim (hn : IsEtaRedex e → False) (h : IsEtaRedex e := by sorry) : 
+
+theorem ParRedEta.triangle (hr : A ⇒η B) (h_devel : *η A A') : B ⇒η A' := by
+  match heq : hr with
+  | .refl_hole
+  | .refl_subst
+  | .refl_sort
+  | .refl_bot
+  | .refl_bool
+  | .refl_true
+  | .refl_false
+  | .refl_tintro
+  | .refl_top =>
+    cases h_devel
+    any_goals (cases_arity)
+    any_goals (constructor)
+  | .congr h₁ h₂ =>
     expose_names
-    cases e
-    any_goals (cases heq)
-    dsimp [point_arity] at h_1
-    interval_cases n
-    · exact .inl ⟨_, rfl⟩
-    · exact .inr ⟨_, rfl⟩
-
-open Dsl in
-theorem RedEta.inv_id (hr : A →η A') (heq : A' = (DCC (Id τ))) : ∃ τ₀, A = (DCC (Id τ₀)) := by
-  induction hr
-  any_goals (cases heq)
-  case point =>
-    expose_names
-    cases e
-    any_goals (cases heq)
-    dsimp [point_arity] at h_1
-    interval_cases n
-    · exact ⟨_, rfl⟩
-
-def RedEta.inv_quot_reduct'
-  (hr : A →η A')
-  (heq : A' = (open Dsl in (DCC (Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x)))))
-  : (PLift (A = (open Dsl in (DCC (`B x)))))
-   ⊕ (Σ' (A₀ B₀ x₀ : Expr), A = (open Dsl in (DCC (Λ A₀ B₀ x₀)))) := by
-  cases A'
-  case curr =>
-    cases heq
-    cases A
-    case quot =>
-      exact .inl ⟨by cases hr⟩
-    case curr =>
+    have hlt₁ : literal_size f < literal_size (DCC (f x)) := by
+      have x_pos := literal_size_pos (e := x)
+      match heq_x : literal_size x with
+      | .zero | .succ _n => grind
+    have hlt₂ : literal_size x < literal_size (DCC (f x)) := by
+      have f_pos := literal_size_pos (e := f)
+      match heq_f : literal_size f with
+      | .zero | .succ _n => grind
+    cases h_devel
+    any_goals (cases_arity)
+    · cases h₁
+      any_goals (cases_arity)
+      dcc_simp
       expose_names
-      exact .inr ⟨_, _, _, rfl⟩
-    all_goals (exact False.elim (nomatch hr))
-  all_goals (cases heq)
-
-def RedEta.inv_id_reduct'
-  (hr : A →η A')
-  (heq : A' = (open Dsl in (DCC (Λ 𝟙 (`𝟙 τ) (Snd (`𝟙 τ))))))
-  : (PLift (A = (open Dsl in (DCC (Id τ)))))
-   ⊕ (Σ' (A₀ B₀ x₀ : Expr), A = (open Dsl in (DCC (Λ A₀ B₀ x₀)))) := by
-  cases A'
-  case curr =>
-    cases heq
-    cases A
-    case quot =>
-      exact .inl ⟨by cases hr⟩
-    case curr =>
+      dcc_simp at h
+      cases h
+      match View.view' (r := IsPiCanon) (.app (.pi x'_1 y') x') with
+      | .inl (.mk (A := A) (B := B)) =>
+        constructor
+        · constructor
+          · constructor
+            · dcc_simp at h
+              apply ParRedEta.curr_quot_cong
+              · exact .refl
+              
+      | .inr ⟨hn⟩ =>
+        sorry
+    /-constructor
+    
+<;> exact ParRedEta.triangle (by assumption) (by assumption)-/
+  | .refl_point₃ heq => sorry
+  | .curr_id_cong h₁
+  | .curr_quot_cong h₁ h₂ =>
+    cases h_devel
+    any_goals (cases_arity)
+    · assert_dec_vars on (DevelEta _ _) using DevelEta.literal_size at A
+      constructor
+      <;> exact ParRedEta.triangle (by assumption) (by assumption)
+    case refl_point₃ hn₁ hn₂ =>
+      exact (hn₂ (by constructor)).elim
+  | .pi_eta hn h₁ h₂ =>
+    cases h_devel
+    any_goals (cases_arity)
+    case congr =>
       expose_names
-      exact .inr ⟨_, _, _, rfl⟩
-    all_goals (exact False.elim (nomatch hr))
-  all_goals (cases heq)
-
-open Dsl in
-theorem RedEta.inv_quot_reduct
-  (hr : A →η A')
-  (heq : A' = (DCC (Λ 𝟙 (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x))))
-  : A = (DCC (`B x))
-   ∨ (∃ A₀, A = (DCC (Λ A₀ (`𝟙 B) (`(Σ 𝟙 (`𝟙 B)) x))))
-   ∨ (∃ B₀, A = (DCC (Λ 𝟙 B₀ (`(Σ 𝟙 (`𝟙 B)) x))))
-   ∨ (∃ x₀, A = (DCC (Λ 𝟙 (`𝟙 B) x₀))):= by
-  cases hr
-  any_goals (cases heq)
-  case point hn _ _  =>
-    cases A
-    any_goals (cases heq)
-    · expose_names
-      dsimp [point_arity] at h
-      interval_cases n
-      · cases heq
-        exact .inr (.inl ⟨_, rfl⟩)
-      · cases heq
-        exact .inr (.inr (.inl ⟨_, rfl⟩))
-      · cases heq
-        exact .inr (.inr (.inr ⟨_, rfl⟩))
-  case refl =>
-    expose_names
-    exact .inr (.inr (.inr ⟨_, rfl⟩))
-
-open Dsl in
-theorem RedEta.inv_id_reduct (hr : A →η A') (heq : A' = (DCC (Λ 𝟙 (`𝟙 τ) (Snd (`𝟙 τ)))))
-  : A = (DCC (Id τ))
-   ∨ (∃ A₀, A = (DCC (Λ A₀ (`𝟙 τ) (Snd (`𝟙 τ)))))
-   ∨ (∃ B₀, A = (DCC (Λ 𝟙 B₀ (Snd (`𝟙 τ)))))
-   ∨ (∃ x₀, A = (DCC (Λ 𝟙 (`𝟙 τ) x₀))) := by
-  cases hr
-  any_goals (cases heq)
-  case point hn _ _  =>
-    cases A
-    any_goals (cases heq)
-    · expose_names
-      dsimp [point_arity] at h
-      interval_cases n
-      · cases heq
-        exact .inr (.inl ⟨_, rfl⟩)
-      · cases heq
-        exact .inr (.inr (.inl ⟨_, rfl⟩))
-      · cases heq
-        exact .inr (.inr (.inr ⟨_, rfl⟩))
-
-/-def RedEta.inv_reduct_fn (hr : A →η A') (hf : IsEtaReductFn A') : IsEtaRedex A := by
-  cases hf with
-  | quot =>
-    match hr.inv_quot_reduct' rfl with
-    | .inl ⟨heq⟩ => exact heq ▸ (by constructor)
-    | .inr ⟨_, _, _, heq⟩ =>
-      sorry
-  | id =>
-    sorry-/
+      exact (h_4 (by constructor; any_goals assumption)).elim
+    case pi_eta =>
+      assert_dec_vars on (DevelEta _ _) using DevelEta.literal_size at A
+      apply ParRedEta.congr
+      · apply ParRedEta.point₂
+        · constructor
+          · exact .refl
+          · exact ParRedEta.triangle (by assumption) (by assumption)
+        · constructor
+          · exact .refl
+          · exact ParRedEta.triangle (by assumption) (by assumption)
+        · rfl
+      · exact .refl
+  | .mkc_cong h₁ h₂ h₃ =>
+    cases h_devel
+    any_goals (cases_arity)
+    case refl_point₃ hn₁ hn₂ =>
+      exact (hn₁ (by constructor)).elim
+    case mkc_cong =>
+      expose_names
+      assert_dec_vars on (DevelEta _ _) using DevelEta.literal_size at A
+      constructor
+      <;> exact ParRedEta.triangle (by assumption) (by assumption)
+  | .id h₁ | .quot h₁ h₂ =>
+    cases h_devel
+    any_goals (cases_arity)
+    any_goals (
+      intro_matching (IsEtaRedex _ → False) with hn
+      exact False.elim (no_view_sound (hn := hn.x0)))
+    case _ =>
+      assert_dec_vars on (DevelEta _ _) using DevelEta.literal_size at A
+      constructor
+      · constructor
+        any_goals (exact ParRedEta.triangle (by assumption) (by assumption))
+      · exact .refl
+  | .point₁ heq hr₁ =>
+    cases h_devel
+    case id =>
+      assert_dec_vars on (DevelEta _ _) using DevelEta.literal_size at A
+      constructor
+      · exact ParRedEta.triangle (by assumption) (by assumption)
+    case point₂ | refl_point₃ =>
+      expose_names
+      cases heq_1.symm.trans heq_2
+    case point₁ =>
+      expose_names
+      have heq : (A.set_points ⟨#[x'], heq_1 ▸ rfl⟩).point_arity = A.point_arity := (lem_set_points₂_point_ar rfl (heq_1 ▸ rfl)).symm
+      have h_ar_pos : 0 < point_arity A := heq_1 ▸ Nat.zero_lt_one
+      have hlt : 0 < (A.set_points ⟨#[x'], heq_1 ▸ rfl⟩).point_arity := by simp [heq, heq_1]
+      have heq₂ : x' = (A.set_points ⟨#[x'], heq_1 ▸ rfl⟩).points.get ⟨0, hlt⟩ := lem_get_points₁ heq_1
+      have heq_ar_trans : #[(A.set_points ⟨#[x'], heq_2.symm⟩).points.get ⟨0, hlt⟩].size = A.point_arity := by simp [heq_1]
+      have heq₃ : (A.set_points ⟨#[(A.set_points ⟨#[x'], heq_1 ▸ rfl⟩).points.get ⟨0, hlt⟩], heq_ar_trans⟩).point_arity = A.point_arity :=
+        (lem_set_points₂_point_ar rfl heq_ar_trans).symm
+      have hlt : literal_size (A.points.get ⟨0, h_ar_pos⟩) < literal_size A := point_literal_size_lt 0 h_ar_pos
+      have h := ParRedEta.point₁ (e := (A.set_points ⟨#[x'], heq_1 ▸ rfl⟩)) (heq.trans heq_1) (ParRedEta.triangle (heq₂ ▸ hr₁) (by assumption))
+      have heq₃ : ((A.set_points ⟨#[x'], heq_1 ▸ rfl⟩).set_points ⟨#[x'_1], (heq.trans heq_1).symm⟩) = A.set_points ⟨#[x'_1], heq_1.symm⟩ :=
+        set_points_twice heq_1 rfl rfl
+      exact (heq₃ ▸ h)
+    any_goals (cases_arity)
+  | .point₂ heq hr₁ hr₂ =>
+    cases h_devel
+    case point₁ =>
+      expose_names
+      cases heq_1.symm.trans heq_2
+    case point₂ =>
+      expose_names
+      have heq : (A.set_points ⟨#[x', y'], by simp [heq_1]⟩).point_arity = A.point_arity := (lem_set_points₂_point_ar rfl (heq_1 ▸ rfl)).symm
+      have heq₂ : x' = (A.set_points ⟨#[x', y'], by simp [heq_1]⟩).points.get ⟨0, by simp [heq, heq_1]⟩ := lem_get_points₂₁ heq_1
+      have heq₃ : y' = (A.set_points ⟨#[x', y'], by simp [heq_1]⟩).points.get ⟨1, by simp [heq, heq_1]⟩ := lem_get_points₂₂ heq_1
+      have heq_size : #[x', y'].size = A.point_arity := by rw [heq_1]; rfl
+      have heq₄ : (A.set_points ⟨#[(A.set_points ⟨#[x', y'], heq_size⟩).points.get ⟨0, by simp [heq, heq_1]⟩, (A.set_points ⟨#[x', y'], heq_size⟩).points.get ⟨1, by simp [heq, heq_1]⟩], by simp [heq_1]⟩).point_arity = A.point_arity :=
+        (lem_set_points₂_point_ar rfl (by simp [heq_1])).symm
+      have hlt₁ : literal_size (A.points.get ⟨0, by rw [heq_1]; simp⟩) < literal_size A := point_literal_size_lt 0 (by rw [heq_1]; simp)
+      have hlt₂ : literal_size (A.points.get ⟨1, by rw [heq_1]; simp⟩) < literal_size A := point_literal_size_lt 1 (by rw [heq_1]; simp)
+      have h := ParRedEta.point₂ (e := (A.set_points ⟨#[x', y'], by simp [heq_1]⟩)) (by simp [heq, heq_1])
+        (ParRedEta.triangle (heq₂ ▸ hr₁) (by assumption))
+        (ParRedEta.triangle (heq₃ ▸ hr₂) (by assumption))
+      have heq₅ : ((A.set_points ⟨#[x', y'], by simp [heq_1]⟩).set_points ⟨#[x'_1, y'_1], by simp [heq, heq_1]⟩) = A.set_points ⟨#[x'_1, y'_1], by simp [heq_1]⟩ := lem_set_points₂_eq heq_1
+      exact (heq₅ ▸ h)
+    any_goals (cases_arity)
+    case quot =>
+      assert_dec_vars on (DevelEta _ _) using DevelEta.literal_size at A
+      constructor
+      any_goals (exact ParRedEta.triangle (by assumption) (by assumption))
+    case pi_cong =>
+      assert_dec_vars on (DevelEta _ _) using DevelEta.literal_size at A
+      constructor
+      any_goals (exact ParRedEta.triangle (by assumption) (by assumption))
+      · rfl
+    case refl_point₃ =>
+      expose_names
+      cases heq_1.symm.trans heq_2
+termination_by (literal_size A, literal_size B)
 
 end Expr
-
-namespace Relation
-
-namespace ReflTransGen
-
-open Expr
-open Dsl
-
-theorem inv_quot_eta (hr : A ↠η A') (heq : A' = (DCC (`B x))) : ∃ B₀ x₀, A = (DCC (`B₀ x₀)) := by
-  induction hr generalizing B x with
-  | refl => exact ⟨_, _, heq⟩
-  | tail hrt hr a_ih =>
-    match hr.inv_quot heq with
-    | .inl ⟨_, heq⟩
-    | .inr ⟨_, heq⟩ => exact a_ih heq
-
-theorem inv_id_eta (hr : A ↠η A') (heq : A' = (DCC (Id τ))) : ∃ τ₀, A = (DCC (Id τ₀)) := by
-  induction hr generalizing τ with
-  | refl => exact ⟨_, heq⟩
-  | tail hrt hr a_ih =>
-    have ⟨_, h⟩ := hr.inv_id heq
-    exact a_ih h
-
-end ReflTransGen
-
-end Relation
-
-/-namespace Expr
-
-theorem RedEta.not_eta_fn_closed_point
-  (n   : ℕ)
-  (hlt : n < point_arity e)
-  (hn  : IsEtaReductFn e → False)
-  (hr  : #(e.points.get ⟨n, hlt⟩) →η x') : IsEtaReductFn (e.set_points (e.points.set n x')) → False := by
-  
-  sorry
-
-end Expr-/
-
-namespace Relation
-
-namespace ReflTransGen
-
-open Expr
-
-theorem congr_fun_eta (hr : f ↠η f') : (f x) ↠η (f' x) := by
-  induction hr with
-  | refl => exact .refl
-  | tail hrt hr ih =>
-    exact ih.trans (.single (.congr_fun hr))
-
-theorem congr_arg_eta (hr : x ↠η x') : (f x) ↠η (f x') := by
-  induction hr with
-  | refl => exact .refl
-  | tail hrt hr ih =>
-    exact ih.trans (.single (.congr_arg hr))
-
-theorem point'
-  (hn : IsEtaReductFn e → False)
-  (hr : #(((points e).get ⟨n, h⟩)) ↠η p') : e ↠η #((e.set_points ((points e).set n p'))) := by
-  induction hr with
-  | refl =>
-    have heq := get_set_point (p := ⟨n, h⟩) (e := e) (p' := e.points.get ⟨n, h⟩)
-    have heq' := get_set_point' (p := ⟨n, h⟩) (e := e) rfl
-    simp [heq']
-    exact Relation.ReflTransGen.refl
-  | tail hrt hr ih =>
-    expose_names
-    refine .trans ih ?_
-    have heq := set_same_point_comp (e := e) (x := b) (p := ⟨n, h⟩) (y := c)
-    have heq_b : b = ((e.set_points (e.points.set n b h)).points.get ⟨n, by grind⟩) := by grind
-    have hr' := RedEta.point (by sorry) n (by grind) (heq_b ▸ hr)
-    simp [heq] at hr'
-    exact .single hr'
-
-set_option maxHeartbeats 100000000000 in
-theorem mk_point'
-  {x y e : Expr}
-  (hr : Relation.ReflTransGen Red x y)
-  (hn : n < point_arity e := by point_arity)
-  (heq : (points e)[(Fin.mk n hn)] = x := by first | rfl | grind | (dcc_simp; rfl))
-  : Relation.ReflTransGen Red e (e.set_points ((points e).set n y)) := by
-  match hr.cases_head with
-  | .inl h =>
-    cases h
-    unfold point_arity at hn
-    split at hn
-    any_goals (grind)
-  | .inr ⟨_, h₁, h₂⟩ =>
-    cases heq
-    have hr' := point' hr
-    exact hr'
-
-theorem mk_point''
-  {x y e : Expr}
-  (n : ℕ)
-  (hr : Red x y := by assumption)
-  (hn : n < point_arity e := by point_arity)
-  (heq : (points e)[(Fin.mk n hn)] = x := by first | rfl | grind | (dcc_simp; rfl))
-  : Relation.ReflTransGen Red e (e.set_points ((points e).set n y)) := mk_point' (.single hr)
-
-end ReflTransGen
-
-end Relation
-
-theorem ParRedEta.refl : A ⇒η A := by
-  
-
-theorem RedEta.to_par (h : A →η B) : A ⇒η B := by
-  induction h
-  · constructor
-  sorry
-
-theorem ParRedEta.to_eta_star (h : A ⇒η B) : A ↠η B := by
-  sorry
-
-end Expr-/

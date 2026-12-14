@@ -10,113 +10,15 @@ import Lean.Elab.Tactic.Meta
 import Init.Tactics
 import Lean
 import Lean.Parser.Tactic
+import Dcc.Nonlinear.Size
 
 namespace Expr
 
-open Dsl in
-@[grind]
-def literal_size (e : Expr) : ℕ :=
-  match e with
-  | DCC (=.Rec B C case_refl) => (B.literal_size + 1) + (C.literal_size + 1) + (case_refl.literal_size + 1)
-  | DCC (W B C) => B.literal_size + C.literal_size + 2
-  | DCC (W.Rec B C motive) => B.literal_size + C.literal_size + motive.literal_size + 3
-  | DCC (W.Sup B C) => B.literal_size + C.literal_size + 2
-  | DCC (: A x) => A.literal_size + x.literal_size + 2
-  | DCC (Subst A x) => A.literal_size + x.literal_size + 2
-  | DCC (Subst A B x) => A.literal_size + B.literal_size + x.literal_size + 3
-  | DCC ∗ => 1
-  | DCC 𝟙 => 1
-  | DCC 𝟘 => 1
-  | DCC (= A x y) => (A.literal_size + x.literal_size + y.literal_size) + 3
-  | DCC (? m) => m.literal_size.succ
-  | DCC 𝟙₂ => 1
-  | DCC 𝟘₂ => 1
-  | DCC 𝟚 => 1
-  | DCC (𝟚.Rec motive x y) => motive.literal_size + x.literal_size + y.literal_size + 3
-  | DCC (𝟘.Rec motive) => motive.literal_size + 2
-  | DCC (Eql α)  => α.literal_size + 2
-  | DCC (=' α)  => α.literal_size + 2
-  | DCC (Refl α) => α.literal_size + 2
-  | DCC Sort _m => 1
-  | DCC (Σ α β) => α.literal_size + β.literal_size + 2
-  | DCC (Σ' α β) => α.literal_size + β.literal_size + 2
-  | DCC (`β x) => β.literal_size + x.literal_size + 2
-  | DCC (,β x y) => β.literal_size + x.literal_size + y.literal_size + 3
-  | DCC (Id α)      => α.literal_size + 2
-  | DCC (Fst β)    => β.literal_size + 2
-  | DCC (Snd β)    => β.literal_size + 2
-  | DCC (Swap B C)    => B.literal_size + C.literal_size + 2
-  | DCC (Π α β) => α.literal_size + β.literal_size + 2
-  | DCC (∘ f g)  => f.literal_size + g.literal_size + 2
-  | DCC (⟨,⟩β a b)   => β.literal_size + a.literal_size + a.literal_size + b.literal_size + 3
-  | DCC (!Λ α β x) => α.literal_size + β.literal_size + x.literal_size + 3
-  | DCC (Λ α β x) => α.literal_size + β.literal_size + x.literal_size + 4
-  | DCC (Eval α β x) => α.literal_size + β.literal_size + x.literal_size + 3
-  | DCC (!x)   => x.literal_size + 2
-  | DCC (*x)   => x.literal_size + 2
-  | DCC (&x)   => x.literal_size + 2
-  | DCC (!<> x)   => x.literal_size + 2
-  | DCC ($<> x)   => x.literal_size + 2
-  | DCC (f x) => f.literal_size + x.literal_size
-  | .hole _ => 1
-
-theorem literal_size_pos : 0 < literal_size e := by
-  induction e
-  <;> grind
-
-open Lean Parser.Tactic in
-syntax "cases_lit_size" "[" elimTarget,* "]" : tactic
-syntax "cases_lit_size" "*" : tactic
-syntax "do_matching" tacticSeq "on" term : tactic
-
-open Lean Parser.Tactic in
-macro_rules
-  | `(tactic| cases_lit_size [$x:elimTarget,*]) => do
-    let tacs : Array (Lean.TSyntax `tactic) := ((← x.getElems.toList.mapM
-      (fun x => `(tactic| cases $x:elimTarget))) ++ [(← `(tactic| ((try simp [points, Vector.get, literal_size]); (try omega))))]).toArray
-    `(tactic| ($[$tacs:tactic]*))
-  | `(tactic| cases_lit_size *) => do
-    `(tactic| (
-      try (casesm* _ = _)
-      (try simp [points, Vector.get, literal_size]); (try omega)))
-
-theorem point_literal_size_lt (n : ℕ) (hlt : n < point_arity e := by cases_lit_size *) : literal_size (e.points.get ⟨n, hlt⟩) < literal_size e := by
-  cases e
-  any_goals (
-    dsimp [point_arity] at hlt
-    interval_cases n
-    any_goals (
-      simp [points, Vector.get, literal_size]
-      try omega))
-  any_goals (grind [point_arity])
-
-open Mathlib.Tactic in
-open Lean.Elab.Tactic in
-open Lean.Elab (runTactic) in
-open Lean in
-elab "do_matching" tacs:tacticSeq "on" pats:term,* "with" assign:ident : tactic => do
-  let pats ← elabPatterns pats
-  let g ← getMainGoal
-  g.withContext do
-    let lctx ← getLCtx
-    let assign := assign.getId.eraseMacroScopes
-    let matching_tms : Array (FVarId × Lean.Name × Lean.Expr) ← Lean.Meta.liftMetaM (lctx.decls.toArray.filterMapM (fun (h : Option LocalDecl) => do
-      let some h ← (pure h) | return none
-      if h.isImplementationDetail then return none
-      if ← matchPatterns pats h.type then
-        return .some (h.fvarId, h.userName, h.type)
-      else return .none))
-    let hyps : Array Meta.Hypothesis ← (matching_tms.zip (List.range matching_tms.toList.length).toArray).mapM (fun (⟨fid, _uname, ty⟩, i) => do
-      pure ⟨(Lean.Name.str assign s!"x{i}"), ty, .fvar fid, .default, .default⟩)
-    let ⟨_, g'⟩ ← g.assertHypotheses hyps
-    replaceMainGoal [g']
-    evalTactic tacs
-
-def Devel.literal_size (A x x' : Expr) (_h : Devel x x') (hlt : x.literal_size < A.literal_size := by cases_lit_size *) : x.literal_size < A.literal_size := hlt
+def Devel.literal_size (A x x' : Expr) (_h : *ᵦ x x') (hlt : x.literal_size < A.literal_size := by cases_lit_size *) : x.literal_size < A.literal_size := hlt
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 10000000 in
-theorem ParRed.triangle (hr : A ⇒ᵦ B) (h_devel : Devel A A') : B ⇒ᵦ A' := by
+theorem ParRed.triangle (hr : A ⇒ᵦ B) (h_devel : *ᵦ A A') : B ⇒ᵦ A' := by
   match heq : hr with
   | .point₁ heq hr₁ =>
     cases h_devel
@@ -537,27 +439,6 @@ def IsRedex.complete (h : IsRedex e) : is_redex e = .some h := by
   cases h
   <;> (simp [is_redex])
 
-declare_syntax_cat tgt
-
-syntax "with" "[" Lean.Parser.Tactic.elimTarget,* "]" : tgt
-
-macro "vars_decreasing" "[" tm:term,* "]" "in" in_e:term hwith:(tgt)? : tactic => do
-  let nms := (List.range tm.getElems.size).map (fun x => (Lean.mkIdent (Lean.Name.str .anonymous s!"x.{x}").eraseMacroScopes))
-  let tacs : Array (Lean.TSyntax `tactic) ← (tm.getElems.zip nms.toArray).mapM (fun (idt, h) => do
-    match hwith with
-    | .some x =>
-      match x with
-      | `(tgt| with [$tgts,*]) =>
-        let lems : Lean.Syntax.TSepArray `Lean.Parser.Tactic.simpLemma "," := Lean.Syntax.TSepArray.mk <| ← tgts.getElems.mapM (fun (x : Lean.TSyntax `Lean.Parser.Tactic.elimTarget) => `(Lean.Parser.Tactic.simpLemma| $(⟨x⟩)))
-        `(tactic| (
-          try (let $h : Expr.literal_size $idt < Expr.literal_size $in_e := by cases_lit_size [$tgts,*])
-          try (have $h := point_literal_size_lt (n := $idt) (e := $in_e) (hlt := by first | (simp [$lems,*]; try grind) | cases_lit_size [$tgts,*]))))
-      | x => Lean.Macro.throwErrorAt x "unsupported"
-    | .none => `(tactic| (
-      try (let $h : Expr.literal_size $idt < Expr.literal_size $in_e := by cases_lit_size *)
-      try (have $h := point_literal_size_lt (n := $idt) (e := $in_e) (hlt := by cases_lit_size *)))))
-  `(tactic| ($[$tacs:tactic]*))
-
 open Dsl in
 inductive ViewNoPoints : Expr → Type
   | hole   : ViewNoPoints (DCC (hole _n))
@@ -581,7 +462,7 @@ def ViewNoPoints.complete (h : ViewNoPoints e) : view_no_points e heq = h := by
   <;> simp [view_no_points]
 
 set_option maxHeartbeats 200000000 in
-def devel (e : Expr) : Σ' (e' : Expr), Devel e e' :=
+def devel (e : Expr) : Σ' (e' : Expr), *ᵦ e e' :=
   open Dsl in match e.cases_point_arity' with
   | .inl ⟨heq⟩ =>
     match e, view_no_points e heq with
@@ -690,7 +571,7 @@ theorem cases_point_eq₄ (heq : point_arity e = 4) : cases_point_arity' e = .in
   any_goals (cases_arity)
 
 set_option maxHeartbeats 200000000 in
-theorem Devel.complete (h : Devel A B) : devel A =  ⟨B, h⟩ := by
+theorem Devel.complete (h : *ᵦ A B) : devel A =  ⟨B, h⟩ := by
   induction h
   case congr =>
     expose_names
@@ -739,12 +620,19 @@ theorem Devel.complete (h : Devel A B) : devel A =  ⟨B, h⟩ := by
 
 #check Devel.complete
 
-instance : Decidable (Devel A B) :=
+instance : Decidable (*ᵦ A B) :=
   if heq : (devel A).fst = B then
     .isTrue (heq ▸ (devel A).snd)
   else
     .isFalse (fun hh => by
       have heq' := hh.complete
       simp [heq'] at heq)
+
+syntax "(*ᵦ" gen_dcc ")" : gen_dcc
+
+open Dsl in
+macro_rules
+  | `(term| *ᵦ $A:gen_dcc) => `((devel (DCC $A)).1)
+  | `(DCC[$ty:gen_dcc_loc] (*ᵦ $A:gen_dcc)) => `(DCC[$ty:gen_dcc_loc] #(*ᵦ $A:gen_dcc))
 
 end Expr

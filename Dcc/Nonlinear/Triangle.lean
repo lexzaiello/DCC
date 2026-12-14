@@ -13,61 +13,6 @@ import Lean.Parser.Tactic
 
 namespace Expr
 
-macro "cases_and_arity" tm:Lean.Parser.Tactic.elimTarget : tactic =>
-  `(tactic| (cases $tm; try (any_goals (cases_arity)); expose_names))
-
-theorem lem_set_points₂_point_ar (heq : point_arity A = n) {l : Array Expr} (heq₂ : l.size = A.point_arity) : n = (A.set_points ⟨l, heq₂⟩).point_arity := by
-  cases A
-  <;> grind
-
-theorem set_points_twice (heq : point_arity A = n) {l₁ l₂ : Array Expr} (heq₂ : l₁.size = n) (heq₃ : l₂.size = n) : (set_points A ⟨l₁, heq₂ ▸ heq.symm⟩).set_points ⟨l₂, by simp [← lem_set_points₂_point_ar heq (heq.symm ▸ heq₂), heq₃]⟩ = A.set_points ⟨l₂, (heq₃ ▸ heq.symm)⟩ := by
-  cases A
-  any_goals (cases_arity)
-  any_goals (simp [set_points])
-
-theorem lem_get_points₁ (heq : point_arity A = 1) : x' = (A.set_points ⟨#[x'], heq ▸ rfl⟩).points.get ⟨0, by simp [← lem_set_points₂_point_ar heq (l := #[x']) (heq ▸ rfl)]⟩ := by
-  cases A
-  any_goals (grind [point_arity])
-  any_goals (simp [set_points, points]; rfl)
-
-theorem lem_set_points₂_eq {A : Expr} (heq : point_arity A = 2) : ((A.set_points ⟨#[x', y'], by simp_all⟩).set_points ⟨#[x'_1, y'_1], lem_set_points₂_point_ar (heq ▸ rfl) (heq ▸ rfl)⟩) = A.set_points ⟨#[x'_1, y'_1], by simp_all⟩ := by
-  cases A
-  <;> grind
-
-theorem lem_set_points₃_eq {A : Expr} (heq : point_arity A = 3) : ((A.set_points ⟨#[x', y', z'], by simp_all⟩).set_points ⟨#[x'_1, y'_1, z'_1], lem_set_points₂_point_ar (heq ▸ rfl) (heq ▸ rfl)⟩) = A.set_points ⟨#[x'_1, y'_1, z'_1], by simp_all⟩ := by
-  cases A
-  <;> grind
-
-theorem lem_get_points₂₁ {A : Expr} (heq : point_arity A = 2) : x' = (A.set_points ⟨#[x', y'], heq ▸ rfl⟩).points.get ⟨0, by rw [← lem_set_points₂_point_ar heq (heq ▸ rfl)]; simp⟩ := by
-  cases A
-  any_goals (cases_arity)
-  any_goals (simp [set_points, points]; rfl)
-
-theorem lem_get_points₂₂ {A : Expr} (heq : point_arity A = 2) : y' = (A.set_points ⟨#[x', y'], heq ▸ rfl⟩).points.get ⟨1, by rw [← lem_set_points₂_point_ar heq (heq ▸ rfl)]; simp⟩ := by
-  cases A
-  any_goals (cases_arity)
-  any_goals (simp [set_points, points]; rfl)
-
-theorem lem_get_points₃₁ {A : Expr} (heq : point_arity A = 3) : x' = (A.set_points ⟨#[x', y', z'], heq ▸ rfl⟩).points.get ⟨0, by rw [← lem_set_points₂_point_ar heq (heq ▸ rfl)]; simp⟩ := by
-  cases A
-  any_goals (cases_arity)
-  any_goals (simp [set_points, points]; rfl)
-
-theorem lem_get_points₃₂ {A : Expr} (heq : point_arity A = 3) : y' = (A.set_points ⟨#[x', y', z'], heq ▸ rfl⟩).points.get ⟨1, by rw [← lem_set_points₂_point_ar heq (heq ▸ rfl)]; simp⟩ := by
-  cases A
-  any_goals (cases_arity)
-  any_goals (simp [set_points, points]; rfl)
-
-theorem lem_get_points₃₃ {A : Expr} (heq : point_arity A = 3) : z' = (A.set_points ⟨#[x', y', z'], heq ▸ rfl⟩).points.get ⟨2, by rw [← lem_set_points₂_point_ar heq (heq ▸ rfl)]; simp⟩ := by
-  cases A
-  any_goals (cases_arity)
-  any_goals (simp [set_points, points]; rfl)
-
-theorem lem_heq₃ {A : Expr} (heq_1 : point_arity A = 3) : (A.set_points ⟨#[(A.set_points ⟨#[x', y', z'], heq_1 ▸ rfl⟩).points.get ⟨0, by rw [← lem_set_points₂_point_ar heq_1 (heq_1 ▸ rfl)]; simp⟩, (A.set_points ⟨#[x', y', z'], heq_1 ▸ rfl⟩).points.get ⟨1, by rw [← lem_set_points₂_point_ar heq_1 (heq_1 ▸ rfl)]; simp⟩, (A.set_points ⟨#[x', y', z'], heq_1 ▸ rfl⟩).points.get ⟨2, by rw [← lem_set_points₂_point_ar heq_1 (heq_1 ▸ rfl)]; simp⟩], by simp_all⟩).point_arity = A.point_arity := by
-  cases A
-  any_goals (cases_arity)
-  any_goals (simp [set_points, points]; rfl)
-
 open Dsl in
 @[grind]
 def literal_size (e : Expr) : ℕ :=

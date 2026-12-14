@@ -479,4 +479,23 @@ macro_rules
 macro "cases_arity" : tactic =>
   `(tactic| casesm* point_arity _ = _)
 
+theorem cases_point_eq₁ (heq : point_arity e = 1) : cases_point_arity' e = .inr (.inl ⟨heq⟩) := by
+  cases e
+  any_goals (cases_arity)
+  any_goals (simp [cases_point_arity', point_arity])
+
+theorem cases_point_eq₂ (heq : point_arity e = 2) : cases_point_arity' e = .inr (.inr (.inl ⟨heq⟩)) := by
+  cases e
+  any_goals (cases_arity)
+  any_goals (simp [cases_point_arity', point_arity])
+
+theorem cases_point_eq₃ (heq : point_arity e = 3) : cases_point_arity' e = .inr (.inr (.inr (.inl ⟨heq⟩))) := by
+  cases e
+  any_goals (cases_arity)
+  any_goals (simp [cases_point_arity', point_arity])
+
+theorem cases_point_eq₄ (heq : point_arity e = 4) : cases_point_arity' e = .inr (.inr (.inr (.inr ⟨heq⟩))) := by
+  cases e
+  any_goals (cases_arity)
+
 end Expr

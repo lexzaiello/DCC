@@ -147,7 +147,7 @@ inductive ParRed    : Expr → Expr → Prop
   | ind_bool_false  : ParRed (DCC (y env)) f' → ParRed (DCC? ((𝟚.Rec motive x y) env 𝟘₂)) (DCC (f' 𝟘₂))
   | curr_eval       : ParRed x x' → ParRed (DCC (Λ A B (Eval A₂ B₂ x))) x'
   | eval_curr       : ParRed x x' → ParRed (DCC (Eval A B (Λ A₂ B₂ x))) x'
-  | comp_assoc      : ParRed x x' → ParRed (DCC (∘ y z)) y' → ParRed (DCC (∘ (∘ x y) z)) (DCC (∘ x' y'))
+  | comp_assoc      : ParRed x x' → ParRed y y' → ParRed z z' → ParRed (DCC (∘ (∘ x y) z)) (DCC (∘ x' (∘ y' z')))
   | eval_pair       : ParRed x x' → ParRed (DCC (Λ A B (∘ (Eval A₂ B₂ (Id A₃)) (⟨,⟩C (∘ x (Fst B₃)) (Λ A₄ B₄ (∘ (Snd B₅) (Fst B₆))))))) x'
   | id_pair         : ParRed A A' → ParRed (DCC (⟨,⟩C (Fst B) (Λ A B₂ (∘ (Snd B₃) (Fst B₄))))) (DCC (Id A'))
   | congr           : ParRed f f' → ParRed x x' → ParRed (DCC (f x)) (DCC (f' x'))
@@ -310,6 +310,20 @@ theorem Red.to_par_red (h : A →ᵦ B) : A ⇒ᵦ B := by
 theorem ParRed.to_red_star (h : A ⇒ᵦ B) : A ↠ᵦ B := by
   induction h
   any_goals (exact .refl)
+  case comp_assoc x x' y z y' hr₁ hr₂ ih₁ ih₂ ih₃ =>
+    apply Relation.ReflTransGen.trans
+    · exact .single (by constructor)
+    · apply Relation.ReflTransGen.trans
+      · exact ih₁.mk_point' (n := 0)
+      · dcc_simp
+        apply Relation.ReflTransGen.mk_point' (n := 1)
+        · apply Relation.ReflTransGen.trans
+          · exact (ih₂.mk_point' (n := 0) (e := x.comp y))
+          · exact (ih₃.mk_point' (n := 1) (e := x'.comp y))
+  case id_pair ih =>
+    apply Relation.ReflTransGen.trans
+    · exact .single (by constructor)
+    · exact ih.mk_point' (n := 0)
   case congr ih₁ ih₂ =>
     exact .trans ih₁.congr_fun ih₂.congr_arg
   any_goals (
@@ -444,66 +458,6 @@ theorem ParRed.to_red_star (h : A ⇒ᵦ B) : A ↠ᵦ B := by
         · dcc_simp
           exact ih₃.mk_point' (n := 2))
 
-open Dsl in
-inductive Devel : Expr → Expr → Prop
-  | refl_hole       : Devel (DCC (hole _n)) (DCC (hole _n))
-  | refl_subst      : Devel (DCC (Subst A x)) (DCC (Subst A x))
-  | refl_sort       : Devel (DCC (Sort u)) (DCC (Sort u))
-  | refl_top        : Devel (DCC 𝟙) (DCC 𝟙)
-  | refl_bot        : Devel (DCC 𝟘) (DCC 𝟘)
-  | refl_tintro     : Devel (DCC ∗) (DCC ∗)
-  | refl_bool       : Devel (DCC 𝟚) (DCC 𝟚)
-  | refl_true       : Devel (DCC 𝟙₂) (DCC 𝟙₂)
-  | refl_false      : Devel (DCC 𝟘₂) (DCC 𝟘₂)
-  | ind_w           : Devel e e'
-    → Devel y y'
-    → Devel f f'
-    → Devel x₂ x'
-    → Devel (DCC (W.Rec B C motive)) w_rec'
-    → Devel (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x₂ y f))) (DCC (e' y' f' (∘ (w_rec' x' e') f')))
-  | ind_eq          : Devel case_refl case_refl'
-    → Devel env env'
-    → Devel x x'
-    → Devel (DCC ((Refl B₂) env₂ x₃)) x₂'
-    → Devel (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃))) (DCC (case_refl' env' x' x₂'))
-  | pair            : Devel (DCC (β x)) β'
-    → Devel (DCC (M x)) M'
-    → Devel (DCC (N x)) N'
-    → Devel (DCC? ((⟨,⟩β M N) x)) (DCC? (,β' M' (N' M')))
-  | eql             : Devel (DCC (B x)) B'
-    → Devel y y'
-    → Devel (DCC ((Eql B) x y)) (DCC (= B' y' y'))
-  | eq_mk           : Devel (DCC (B x)) B'
-    → Devel y y'
-    → Devel z z'
-    → Devel (DCC ((=' B) x y z)) (DCC (= B' y' z'))
-  | evalc           : Devel (DCC (x y)) x'
-    → Devel z z'
-    → Devel (DCC? ((Eval _α _β x) (,__β y z))) (DCC (x' z'))
-  | ind_bool_true   : Devel (DCC (x env)) f' → Devel (DCC? ((𝟚.Rec motive x y) env 𝟙₂)) (DCC (f' 𝟙₂))
-  | ind_bool_false  : Devel (DCC (y env)) f' → Devel (DCC? ((𝟚.Rec motive x y) env 𝟘₂)) (DCC (f' 𝟘₂))
-  | quot            : Devel x x' → Devel (DCC? ((`β x) y)) x'
-  | id              : Devel x x' → Devel (DCC? ((Id α) x)) x'
-  | fstc            : Devel a a' → Devel (DCC? ((Fst _β) (,β a b))) a'
-  | sndc            : Devel b b' → Devel (DCC? ((Snd _β) (,β a b))) b'
-  | comp            : Devel (DCC (y z)) y' → Devel x x' → Devel (DCC? ((∘ x y) z)) (DCC (x' y'))
-  | curr            : Devel x x' → Devel (DCC (,β y z)) y' → Devel (DCC? ((Λ α β x) y z)) (DCC? (x' y'))
-  | sigma           : Devel (DCC (B x)) B' → Devel (DCC (C x)) C' → Devel (DCC? ((Σ' B C) x)) (DCC (Σ B' C'))
-  -- η rules
-  | curr_eval       : Devel x x' → Devel (DCC (Λ A B (Eval A₂ B₂ x))) x'
-  | eval_curr       : Devel x x' → Devel (DCC (Eval A B (Λ A₂ B₂ x))) x'
-  | comp_assoc      : Devel x x' → Devel (DCC (∘ y z)) y' → Devel (DCC (∘ (∘ x y) z)) (DCC (∘ x' y'))
-  | eval_pair       : Devel x x' → Devel (DCC (Λ A B (∘ (Eval A₂ B₂ (Id A₃)) (⟨,⟩C (∘ x (Fst B₃)) (Λ A₄ B₄ (∘ (Snd B₅) (Fst B₆))))))) x'
-  | id_pair         : Devel A A' → Devel (DCC (⟨,⟩C (Fst B) (Λ A B₂ (∘ (Snd B₃) (Fst B₄))))) (DCC (Id A'))
-  -- Congruences
-  | congr           : (IsRedex (DCC (f x)) → False) → Devel f f' → Devel x x' → Devel (DCC (f x)) (DCC (f' x'))
-  | point₁          : (heq : point_arity e = 1) → Devel e.points[0] x' → Devel e (e.set_points ⟨#[x'], by simp_all⟩)
-  | point₂          : (heq : point_arity e = 2) → Devel e.points[0] x' → Devel e.points[1] y' → Devel e (e.set_points ⟨#[x', y'], by simp_all⟩)
-  | point₃          : (heq : point_arity e = 3) → Devel e.points[0] x' → Devel e.points[1] y' → Devel e.points[2] z' → Devel e (e.set_points ⟨#[x', y', z'], by simp_all⟩)
-
-macro_rules
-  | `(*ᵦ$A:gen_dcc $B:gen_dcc) => `(Devel (DCC $A) (DCC $B))
-
 end Expr
 
 namespace Relation
@@ -531,4 +485,3 @@ theorem to_red (h : A ⇒ᵦ* B) : A ↠ᵦ B := by
 end ReflTransGen
 
 end Relation
-

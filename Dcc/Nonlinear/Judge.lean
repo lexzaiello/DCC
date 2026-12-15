@@ -9,14 +9,17 @@ namespace Expr
 
 open Dsl in
 inductive DefEq : Expr → Expr → Prop
-  | mk          : A ↠ᵦ C → B ↠ᵦ C → DefEq A B
+  | mk          : A ↠ᵦ B    → DefEq A B
   | symm        : DefEq A B → DefEq B A
+  | trans       : DefEq A B → DefEq B C → DefEq A C
   | pi_cong     : DefEq (DCC (B₁ x₁)) (DCC (B₂ x₂))
     → DefEq (DCC (C₁ x₁)) (DCC (C₂ x₂))
     → DefEq (DCC ((Π B₁ C₁) x₁)) (DCC ((Π B₂ C₂) x₂))
   | sigma_cong  : DefEq A₁ A₁ → DefEq B₁ B₂ → DefEq (DCC (Σ A₁ B₁)) (DCC (Σ A₂ B₂))
   | eq_cong     : DefEq A₁ A₂ → DefEq X₁ X₂ → DefEq Y₁ Y₂ → DefEq (DCC (= A₁ X₁ Y₁)) (DCC (= A₂ X₂ Y₂))
   | comp_cong   : DefEq x₁ x₂ → DefEq y₁ y₂ → DefEq (DCC (∘ x₁ y₁)) (DCC (∘ x₂ y₂))
+  | eta_quot    : DefEq x₁ x₂ → DefEq (DCC (`B₁ x₁)) (DCC ((Λ A₁ B₂ (`(Σ A B₃) x₂)) c))
+  | quot_pi     : DefEq (DCC (Π (`τ₁ A₁) (`τ₂ B₁))) (DCC (`τ₁ ((Π (`𝟙 A₁) (`𝟙 B₂)) ∗)))
 
 scoped syntax gen_dcc "≡" gen_dcc : term
 
@@ -98,10 +101,42 @@ inductive Judge : Expr → Expr → Prop
     → Judge (DCC (f x)) (DCC (C xf x))
 
 open Dsl in
-example : (`B x) ≡ ((Λ A₁ B₂ (`(Σ A₂ B₃) x)) y) := by
-  apply DefEq.eta_curr₁
-  · apply DefEq.mk
-    · exact .single .quot
-    · exact .single .quot
+example : (`B x) ≡ ((Λ A₁ B₂ (`(Σ A₂ B₃) x)) y) := .eta_quot (.mk .refl)
 
+syntax gen_dcc "∶" gen_dcc : term
+
+macro_rules
+  | `($A:gen_dcc ∶ $B:gen_dcc) => `(Expr.Judge (DCC $A) (DCC $B))
+
+open Dsl in
+theorem Judge.quot_ty (h : x ∶ A) : x ∶ ((`B A) c) :=
+  .conv h (.symm (.mk (.single .quot)))
+
+namespace DefEq
+
+open Dsl in
+theorem quot₂ (h : A ≡ B) : ((`τ₁ (`τ₂ A)) c₁ c₂) ≡ B := .trans (.mk (.tail (.tail .refl (.congr_fun .quot)) .quot)) h
+
+theorem refl : A ≡ A := .mk .refl
+
+end DefEq
+
+theorem Judge.mk_id (h₁ : A ∶ (Sort u)) (h₂ : x ∶ A) : ((Id A) x) ∶ A :=
+  .conv (.app (.id h₁) h₂.quot_ty) (DefEq.refl.quot₂)
+
+open Dsl in
+theorem Judge.mk_arrow (h₁ : A ∶ Sort u) (h₂ : B ∶ Sort v) : (→ A B) ∶ (Sort (max u v)) := by
+  apply Judge.conv
+  · apply Judge.app
+    · apply Judge.pi
+      · exact .quot .top h₁
+      · apply Judge.conv
+        · exact .quot .top (.quot h₁ h₂)
+        · apply DefEq.pi_cong .refl
+          · apply DefEq.trans
+            · exact DefEq.mk (.tail .refl .quot)
+            · apply DefEq.symm
+              · apply DefEq.trans
+                · exact DefEq.mk (.tail .refl .quot)
+                
 end Expr

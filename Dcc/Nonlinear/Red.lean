@@ -1,39 +1,21 @@
 import Dcc.Ast
+import Dcc.Ast.View
 import Dcc.Ast.Points
 import Dcc.Relation
-
-namespace Expr
+import Mathlib.Tactic.IntervalCases
 
 /-
-I should add W now, rather than later
+η rules:
 
-B : A → Sort u
-C : (x : A) → B x → Sort u
----------------------------
-(W B C) : A → Sort u
-
-ℕ := (W (Id (Sort 1)) (`(Sort 1) ((𝟚.Rec (`𝟙 (`𝟚 (Sort 1))) (`𝟙 (`𝟚 𝟙)) (`𝟙 (`𝟚 𝟘))) ∗))
-
-B : A → Sort u
-C : (x : A) → B x → Sort u
----------------------------
-(W.Sup B C) : (x : A) → (y : B x) → (C x y → (W B C) x) → (W B C) x
-
-B      : A → Sort u
-C      : (x : A) → B x → Sort u
-motive : (x : A) → (W B C) x → Sort v
---------------------------
-(W.Rec B C motive) :
-  (x : A)
-  → (e : (y : B x)
-       → (f : C x y → (W B C) x)
-       → ((b : C x y) → motive x (f b))
-       → motive x ((W.Sup B C) x y f))
-  → (x_e : (W B C) x)
-  → motive x x_e
-
-((W.Rec B C motive) x e ((W.Sup B C) x y f)) →ᵦ (e y f (∘ ((W.Rec B C motive) x e) f))
+(Λ A B (Eval A₂ B₂ x)) = x
+(Eval A B (Λ A₂ B₂ x)) = x
+(Λ A B (∘ (Eval A₂ B₂ (Id A₃)) (⟨,⟩C (∘ x (Fst B₃)) (Λ A₄ B₄ (∘ (Snd B₅) (Fst B₆)))))) = x
+(⟨,⟩C (Fst B) (Λ A B₂ (∘ (Snd B₃) (Fst B₄)))) = (Id A)
+(⟨,⟩C (∘ (Fst B) x) (Λ A B₂ (∘ x (∘ (Snd B₃) (Fst B₄))))) = x
+(∘ (∘ x y) z) = (∘ x (∘ y z))
 -/
+
+namespace Expr
 
 open Dsl in
 inductive IsRedex : Expr → Type
@@ -52,27 +34,71 @@ inductive IsRedex : Expr → Type
   | comp            : IsRedex (DCC? ((∘ x y) z))
   | curr            : IsRedex (DCC? ((Λ α β x) y z))
   | sigma           : IsRedex (DCC? ((Σ' B C) x))
+  -- η rules
+  | curr_eval       : IsRedex (DCC (Λ A B (Eval A₂ B₂ x)))
+  | eval_curr       : IsRedex (DCC (Eval A B (Λ A₂ B₂ x)))
+  | comp_assoc      : IsRedex (DCC (∘ (∘ x y) z))
+  | eval_pair       : IsRedex (DCC (Λ A B (∘ (Eval A₂ B₂ (Id A₃)) (⟨,⟩C (∘ x (Fst B₃)) (Λ A₄ B₄ (∘ (Snd B₅) (Fst B₆)))))))
+  | id_pair         : IsRedex (DCC (⟨,⟩C (Fst B) (Λ A B₂ (∘ (Snd B₃) (Fst B₄)))))
+
+@[dcc_rel]
+def is_redex (e : Expr) : Option (IsRedex e) :=
+  open Dsl in match e with
+  | (DCC ((Eql B) x y))
+  | (DCC ((=' B) x y z))
+  | (DCC? ((⟨,⟩β M N) x))
+  | (DCC? ((Eval _α _β x) (,__β y z)))
+  | (DCC? ((`β x) y))
+  | (DCC? ((Id α) x))
+  | (DCC? ((Fst _β) (,β a b)))
+  | (DCC? ((Snd _β) (,β a b)))
+  | (DCC? ((∘ x y) z))
+  | (DCC? ((Λ α β x) y z))
+  | (DCC? ((𝟚.Rec motive x y) env 𝟙₂))
+  | (DCC? ((𝟚.Rec motive x y) env 𝟘₂))
+  | (DCC? ((Σ' B C) x))
+  | (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x₂ y f)))
+  | (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃)))
+  | (DCC (Λ A B (Eval A₂ B₂ x)))
+  | (DCC (Eval A B (Λ A₂ B₂ x)))
+  | (DCC (∘ (∘ x y) z))
+  | (DCC (Λ A B (∘ (Eval A₂ B₂ (Id A₃)) (⟨,⟩C (∘ x (Fst B₃)) (Λ A₄ B₄ (∘ (Snd B₅) (Fst B₆)))))))
+  | (DCC (⟨,⟩C (Fst B) (Λ A B₂ (∘ (Snd B₃) (Fst B₄))))) =>
+    .some (by constructor)
+  | _ => .none
+
+instance : View IsRedex where
+  view := is_redex
 
 open Dsl in
-inductive Red       : Expr → Expr → Prop
-  | ind_w           : Red (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x₂ y f))) (DCC (e y f (∘ ((W.Rec B C motive) x₂ e) f)))
-  | ind_eq          : Red (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃))) (DCC (case_refl env x ((Refl B₂) env₂ x₃)))
-  | pair            : Red (DCC? ((⟨,⟩β M N) x)) (DCC? (,(β x) (M x) (N x (M x))))
-  | eql             : Red (DCC ((Eql B) x y)) (DCC (= (B x) y y))
-  | eq_mk           : Red (DCC ((=' B) x y z)) (DCC (= (B x) y z))
-  | evalc           : Red (DCC? ((Eval _α _β x) (,__β y z))) (DCC (x y z))
-  | ind_bool_true   : Red (DCC? ((𝟚.Rec motive x y) env 𝟙₂)) (DCC (x env 𝟙₂))
-  | ind_bool_false  : Red (DCC? ((𝟚.Rec motive x y) env 𝟘₂)) (DCC (y env 𝟘₂))
-  | quot            : Red (DCC? ((`β x) y)) x
-  | id              : Red (DCC? ((Id α) x)) x
-  | fstc            : Red (DCC? ((Fst _β) (,β a b))) a
-  | sndc            : Red (DCC? ((Snd _β) (,β a b))) b
-  | comp            : Red (DCC? ((∘ x y) z)) (DCC (x (y z)))
-  | curr            : Red (DCC? ((Λ α β x) y z)) (DCC? (x (,β y z)))
-  | sigma           : Red (DCC? ((Σ' B C) x)) (DCC (Σ (B x) (C x)))
-  | point : (n : ℕ) → (h : n < point_arity e) → Red ((points e).get ⟨n, h⟩) p' → Red e (e.set_points ((points e).set n p'))
-  | congr_fun       : Red f f' → Red (DCC (f x)) (DCC (f' x))
-  | congr_arg       : Red x x' → Red (DCC (f x)) (DCC (f x'))
+inductive Red        : Expr → Expr → Prop
+  | ind_w            : Red (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x₂ y f))) (DCC (e y f (∘ ((W.Rec B C motive) x₂ e) f)))
+  | ind_eq           : Red (DCC ((=.Rec B C case_refl) env x x₂ ((Refl B₂) env₂ x₃))) (DCC (case_refl env x ((Refl B₂) env₂ x₃)))
+  | pair             : Red (DCC? ((⟨,⟩β M N) x)) (DCC? (,(β x) (M x) (N x (M x))))
+  | eql              : Red (DCC ((Eql B) x y)) (DCC (= (B x) y y))
+  | eq_mk            : Red (DCC ((=' B) x y z)) (DCC (= (B x) y z))
+  | evalc            : Red (DCC? ((Eval _α _β x) (,__β y z))) (DCC (x y z))
+  | ind_bool_true    : Red (DCC? ((𝟚.Rec motive x y) env 𝟙₂)) (DCC (x env 𝟙₂))
+  | ind_bool_false   : Red (DCC? ((𝟚.Rec motive x y) env 𝟘₂)) (DCC (y env 𝟘₂))
+  | quot             : Red (DCC? ((`β x) y)) x
+  | id               : Red (DCC? ((Id α) x)) x
+  | fstc             : Red (DCC? ((Fst _β) (,β a b))) a
+  | sndc             : Red (DCC? ((Snd _β) (,β a b))) b
+  | comp             : Red (DCC? ((∘ x y) z)) (DCC (x (y z)))
+  | curr             : Red (DCC? ((Λ α β x) y z)) (DCC? (x (,β y z)))
+  | sigma            : Red (DCC? ((Σ' B C) x)) (DCC (Σ (B x) (C x)))
+  -- η rules
+  | curr_eval        : Red (DCC (Λ A B (Eval A₂ B₂ x))) x
+  | eval_curr        : Red (DCC (Eval A B (Λ A₂ B₂ x))) x
+  | comp_assoc       : Red (DCC (∘ (∘ x y) z)) (DCC (∘ x (∘ y z)))
+  | eval_pair        : Red (DCC (Λ A B (∘ (Eval A₂ B₂ (Id A₃)) (⟨,⟩C (∘ x (Fst B₃)) (Λ A₄ B₄ (∘ (Snd B₅) (Fst B₆))))))) x
+  | id_pair          : Red (DCC (⟨,⟩C (Fst B) (Λ A B₂ (∘ (Snd B₃) (Fst B₄))))) (DCC (Id A))
+  | point            : (n : ℕ)
+    → (h   : n < point_arity e)
+    → Red ((points e).get ⟨n, h⟩) p'
+    → Red e (e.set_points ((points e).set n p'))
+  | congr_fun        : Red f f' → Red (DCC (f x)) (DCC (f' x))
+  | congr_arg        : Red x x' → Red (DCC (f x)) (DCC (f x'))
 
 open Dsl in
 inductive ParRed    : Expr → Expr → Prop
@@ -91,7 +117,7 @@ inductive ParRed    : Expr → Expr → Prop
     → ParRed x₂ x'
     → ParRed (DCC (W.Rec B C motive)) w_rec'
     → ParRed (DCC ((W.Rec B C motive) x e ((W.Sup B₂ C₂) x₂ y f))) (DCC (e' y' f' (∘ (w_rec' x' e') f')))
-  | ind_eq          : ParRed case_refl case_refl'
+  | ind_eq           : ParRed case_refl case_refl'
     → ParRed env env'
     → ParRed x x'
     → ParRed (DCC ((Refl B₂) env₂ x₃)) x₂'
@@ -110,15 +136,20 @@ inductive ParRed    : Expr → Expr → Prop
   | evalc           : ParRed (DCC (x y)) x'
     → ParRed z z'
     → ParRed (DCC? ((Eval _α _β x) (,__β y z))) (DCC (x' z'))
-  | ind_bool_true   : ParRed (DCC (x env)) f' → ParRed (DCC? ((𝟚.Rec motive x y) env 𝟙₂)) (DCC (f' 𝟙₂))
-  | ind_bool_false  : ParRed (DCC (y env)) f' → ParRed (DCC? ((𝟚.Rec motive x y) env 𝟘₂)) (DCC (f' 𝟘₂))
   | quot            : ParRed x x' → ParRed (DCC? ((`β x) y)) x'
   | id              : ParRed x x' → ParRed (DCC? ((Id α) x)) x'
   | fstc            : ParRed a a' → ParRed (DCC? ((Fst _β) (,β a b))) a'
   | sndc            : ParRed b b' → ParRed (DCC? ((Snd _β) (,β a b))) b'
-  | comp            : ParRed (DCC (y z)) y' → ParRed x x' → ParRed (DCC? ((∘ x y) z)) (DCC (x' y'))
+  | comp            : ParRed x x' → ParRed (DCC (y z)) y' → ParRed (DCC? ((∘ x y) z)) (DCC (x' y'))
   | curr            : ParRed x x' → ParRed (DCC (,β y z)) y' → ParRed (DCC? ((Λ α β x) y z)) (DCC? (x' y'))
   | sigma           : ParRed (DCC (B x)) B' → ParRed (DCC (C x)) C' → ParRed (DCC? ((Σ' B C) x)) (DCC (Σ B' C'))
+  | ind_bool_true   : ParRed (DCC (x env)) f' → ParRed (DCC? ((𝟚.Rec motive x y) env 𝟙₂)) (DCC (f' 𝟙₂))
+  | ind_bool_false  : ParRed (DCC (y env)) f' → ParRed (DCC? ((𝟚.Rec motive x y) env 𝟘₂)) (DCC (f' 𝟘₂))
+  | curr_eval       : ParRed x x' → ParRed (DCC (Λ A B (Eval A₂ B₂ x))) x'
+  | eval_curr       : ParRed x x' → ParRed (DCC (Eval A B (Λ A₂ B₂ x))) x'
+  | comp_assoc      : ParRed x x' → ParRed (DCC (∘ y z)) y' → ParRed (DCC (∘ (∘ x y) z)) (DCC (∘ x' y'))
+  | eval_pair       : ParRed x x' → ParRed (DCC (Λ A B (∘ (Eval A₂ B₂ (Id A₃)) (⟨,⟩C (∘ x (Fst B₃)) (Λ A₄ B₄ (∘ (Snd B₅) (Fst B₆))))))) x'
+  | id_pair         : ParRed A A' → ParRed (DCC (⟨,⟩C (Fst B) (Λ A B₂ (∘ (Snd B₃) (Fst B₄))))) (DCC (Id A'))
   | congr           : ParRed f f' → ParRed x x' → ParRed (DCC (f x)) (DCC (f' x'))
   | point₁          : (heq : point_arity e = 1) → ParRed e.points[0] x' → ParRed e (e.set_points ⟨#[x'], by simp_all⟩)
   | point₂          : (heq : point_arity e = 2) → ParRed e.points[0] x' → ParRed e.points[1] y' → ParRed e (e.set_points ⟨#[x', y'], by simp_all⟩)
@@ -176,10 +207,10 @@ theorem point' (hr : Relation.ReflTransGen Red ((points e).get ⟨n, h⟩) p') :
 set_option maxHeartbeats 100000000000 in
 theorem mk_point'
   {x y e : Expr}
-  (hr : Relation.ReflTransGen Red x y)
+  (hr : x ↠ᵦ y)
   (hn : n < point_arity e := by point_arity)
   (heq : (points e)[(Fin.mk n hn)] = x := by first | rfl | grind | (dcc_simp; rfl))
-  : Relation.ReflTransGen Red e (e.set_points ((points e).set n y)) := by
+  : e ↠ᵦ #((e.set_points ((points e).set n y))) := by
   match hr.cases_head with
   | .inl h =>
     cases h
@@ -330,8 +361,8 @@ theorem ParRed.to_red_star (h : A ⇒ᵦ B) : A ↠ᵦ B := by
     · apply Relation.ReflTransGen.single
       constructor
     · apply Relation.ReflTransGen.trans
-      · exact ih₂.congr_fun
-      · exact ih₁.congr_arg
+      · exact ih₁.congr_fun
+      · exact ih₂.congr_arg
   case eql ih₁ ih₂ =>
     apply Relation.ReflTransGen.trans
     · apply Relation.ReflTransGen.single
@@ -458,6 +489,13 @@ inductive Devel : Expr → Expr → Prop
   | comp            : Devel (DCC (y z)) y' → Devel x x' → Devel (DCC? ((∘ x y) z)) (DCC (x' y'))
   | curr            : Devel x x' → Devel (DCC (,β y z)) y' → Devel (DCC? ((Λ α β x) y z)) (DCC? (x' y'))
   | sigma           : Devel (DCC (B x)) B' → Devel (DCC (C x)) C' → Devel (DCC? ((Σ' B C) x)) (DCC (Σ B' C'))
+  -- η rules
+  | curr_eval       : Devel x x' → Devel (DCC (Λ A B (Eval A₂ B₂ x))) x'
+  | eval_curr       : Devel x x' → Devel (DCC (Eval A B (Λ A₂ B₂ x))) x'
+  | comp_assoc      : Devel x x' → Devel (DCC (∘ y z)) y' → Devel (DCC (∘ (∘ x y) z)) (DCC (∘ x' y'))
+  | eval_pair       : Devel x x' → Devel (DCC (Λ A B (∘ (Eval A₂ B₂ (Id A₃)) (⟨,⟩C (∘ x (Fst B₃)) (Λ A₄ B₄ (∘ (Snd B₅) (Fst B₆))))))) x'
+  | id_pair         : Devel A A' → Devel (DCC (⟨,⟩C (Fst B) (Λ A B₂ (∘ (Snd B₃) (Fst B₄))))) (DCC (Id A'))
+  -- Congruences
   | congr           : (IsRedex (DCC (f x)) → False) → Devel f f' → Devel x x' → Devel (DCC (f x)) (DCC (f' x'))
   | point₁          : (heq : point_arity e = 1) → Devel e.points[0] x' → Devel e (e.set_points ⟨#[x'], by simp_all⟩)
   | point₂          : (heq : point_arity e = 2) → Devel e.points[0] x' → Devel e.points[1] y' → Devel e (e.set_points ⟨#[x', y'], by simp_all⟩)
@@ -493,3 +531,4 @@ theorem to_red (h : A ⇒ᵦ* B) : A ↠ᵦ B := by
 end ReflTransGen
 
 end Relation
+

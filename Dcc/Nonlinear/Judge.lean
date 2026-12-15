@@ -3,7 +3,7 @@ import Dcc.Ast
 import Dcc.Ast.Dsl
 import Dcc.Ast.Points
 import Dcc.Nonlinear.Types
-import Dcc.Nonlinear.Conf
+import Dcc.Nonlinear.ConfBeta
 
 namespace Expr
 
@@ -16,12 +16,6 @@ inductive DefEq : Expr → Expr → Prop
     → DefEq (DCC ((Π B₁ C₁) x₁)) (DCC ((Π B₂ C₂) x₂))
   | sigma_cong  : DefEq A₁ A₁ → DefEq B₁ B₂ → DefEq (DCC (Σ A₁ B₁)) (DCC (Σ A₂ B₂))
   | eq_cong     : DefEq A₁ A₂ → DefEq X₁ X₂ → DefEq Y₁ Y₂ → DefEq (DCC (= A₁ X₁ Y₁)) (DCC (= A₂ X₂ Y₂))
-  | eta_curr₂   : DefEq (DCC (f (hole 1) (hole 2))) (DCC (x (,B (hole 1) (hole 2))))
-    → DefEq f (DCC (Λ A B x))
-  | eta_curr₁   : DefEq (DCC (f (hole 1))) (DCC (x (,B y (hole 2))))
-    → DefEq f (DCC ((Λ A B x) y))
-  | eta_eval    : DefEq (DCC (f (,B (hole 1) (hole 2)))) (DCC (x (hole 1) (hole 2)))
-    → DefEq f (DCC (Eval A B x))
   | comp_cong   : DefEq x₁ x₂ → DefEq y₁ y₂ → DefEq (DCC (∘ x₁ y₁)) (DCC (∘ x₂ y₂))
 
 scoped syntax gen_dcc "≡" gen_dcc : term

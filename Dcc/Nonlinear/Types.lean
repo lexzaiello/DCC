@@ -152,13 +152,24 @@ open Dsl in
   (DCC ((Π (`𝟙 (Σ A B)) (`𝟙 (Eval A B C))) ∗))
 
 open Dsl in
-@[dcc_judge] abbrev w_sup.type (A B C : Expr) : Expr :=
-  let τ_f := DCC (Π (Eval A B C) (Λ (Σ A B) (Eval A B C) (∘ (∘ (W B C) (Fst B)) (Fst (Eval A B C)))))
-  DCC ((Π (`𝟙 A) (`𝟙 (Π B (Λ A B (Π τ_f (Λ (Σ A B) τ_f (∘ (∘ (W B C) (Fst B)) (Fst τ_f)))))))) ∗)
+@[dcc_judge] abbrev w_sup.f.type (A B C : Expr) : Expr :=
+  DCC (Π (Eval A B C) (Λ (Σ A B) (Eval A B C) (∘ (∘ (W B C) (Fst B)) (Fst (Eval A B C)))))
 
 open Dsl in
-@[dcc_judge] abbrev w_C.type (A B : Expr) (u : Level) : Expr :=
-  (DCC ((Π (`𝟙 A) (`𝟙 (Π B (Λ A B (`(Σ A B) (Sort u)))))) ∗))
+@[dcc_judge] abbrev w_sup.type (A B C : Expr) : Expr :=
+  DCC ((Π (`𝟙 A) (`𝟙 (Π B (Λ A B (Π #(w_sup.f.type A B C) (Λ (Σ A B) #(w_sup.f.type A B C) (∘ (∘ (W B C) (Fst B)) (Fst #(w_sup.f.type A B C))))))))) ∗)
+
+open Dsl in
+@[dcc_judge] abbrev ind_bot.motive.type (A : Expr) (v : Level) : Expr :=
+  DCC (→ A (→ 𝟘 (Sort v)))
+
+open Dsl in
+@[dcc_judge] abbrev ind_bot.type (A motive : Expr) : Expr :=
+  DCC ((Π (`𝟙 A) (`𝟙 (Π (`A 𝟘) motive))) ∗)
+
+open Dsl in
+@[dcc_judge] abbrev w_C.type (A B : Expr) (v : Level) : Expr :=
+  (DCC ((Π (`𝟙 A) (`𝟙 (Π B (Λ A B (`(Σ A B) (Sort v)))))) ∗))
 
 open Dsl in
 @[dcc_judge] abbrev w_motive.type (A B C : Expr) (s : Level) : Expr :=

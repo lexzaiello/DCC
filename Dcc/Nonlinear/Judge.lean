@@ -8,21 +8,66 @@ import Dcc.Nonlinear.ConfBeta
 namespace Expr
 
 open Dsl in
+inductive HeadSame : Expr → Expr → Type
+  | ind_w    : HeadSame (DCC (W.Rec B₁ C₁ motive₁)) (DCC (W.Rec B₂ C₂ motive₂))
+  | sup_w    : HeadSame (DCC (W.Sup B₁ C₁)) (DCC (W.Sup B₂ C₂))
+  | w        : HeadSame (DCC (W B₁ C₁)) (DCC (W B₂ C₂))
+  | ind_eq   : HeadSame (DCC (=.Rec B₁ C₁ case_refl₁)) (DCC (=.Rec B₂ C₂ case_refl₂))
+  | subst    : HeadSame (DCC (Subst A₁ B₁ x₁)) (DCC (Subst A₂ B₂ x₂))
+  | hole     : HeadSame (DCC (? A₁)) (DCC (? A₂))
+  | ind_bot  : HeadSame (DCC (𝟘.Rec B₁)) (DCC (𝟘.Rec B₂))
+  | ind_bool : HeadSame (DCC (𝟚.Rec motive₁ x₁ y₁)) (DCC (𝟚.Rec motive₂ x₂ y₂))
+  | eq       : HeadSame (DCC (= A₁ x₁ y₁)) (DCC (= A₂ x₂ y₂))
+  | eql      : HeadSame (DCC (Eql A₁)) (DCC (Eql A₂))
+  | eq_mk    : HeadSame (DCC (=' A₁)) (DCC (=' A₂))
+  | refl     : HeadSame (DCC (Refl A₁)) (DCC (Refl A₂))
+  | sigma    : HeadSame (DCC (Σ A₁ B₁)) (DCC (Σ A₂ B₂))
+  | sigma'   : HeadSame (DCC (Σ' B₁ C₁)) (DCC (Σ' B₂ C₂))
+  | quot     : HeadSame (DCC (`B₁ x₁)) (DCC (`B₂ x₂))
+  | id       : HeadSame (DCC (Id A₁)) (DCC (Id A₂))
+  | fst      : HeadSame (DCC (Fst A₁)) (DCC (Fst A₂))
+  | snd      : HeadSame (DCC (Snd A₁)) (DCC (Snd A₂))
+  | swap     : HeadSame (DCC (Swap A₁ B₁)) (DCC (Swap A₂ B₂))
+  | pi       : HeadSame (DCC (Π A₁ B₁)) (DCC (Π A₂ B₂))
+  | comp     : HeadSame (DCC (∘ x₁ y₁)) (DCC (∘ x₂ y₂))
+  | pair     : HeadSame (DCC (⟨,⟩B₁ x₁ y₁)) (DCC (⟨,⟩B₂ x₂ y₂))
+  | curr     : HeadSame (DCC (Λ A₁ B₁ x₁)) (DCC (Λ A₂ B₂ x₂))
+  | eval     : HeadSame (DCC (Eval A₁ B₁ x₁)) (DCC (Λ A₂ B₂ x₂))
+
+/-
+(∘ (`B x) (Λ A B₂ y)) = (`A x)
+-/
+
+open Dsl in
 inductive DefEq  : Expr → Expr → Prop
   | mk           : A ↠ᵦ B      → DefEq A B
   | symm         : DefEq A B   → DefEq B A
   | trans        : DefEq A B   → DefEq B C → DefEq A C
-  | pi_cong      : DefEq B₁ B₂ → DefEq C₁ C₂ → DefEq (DCC (Π B₁ C₁)) (DCC (Π B₂ C₂))
   | eta_pi       : DefEq (DCC (B₁ x₁)) (DCC (B₂ x₂)) → DefEq (DCC (C₁ x₁)) (DCC (C₂ x₂)) → DefEq (DCC ((Π B₁ C₁) x₁)) (DCC ((Π B₂ C₂) x₂))
-  | sigma_cong   : DefEq A₁ A₁ → DefEq B₁ B₂ → DefEq (DCC (Σ A₁ B₁)) (DCC (Σ A₂ B₂))
-  | eq_cong      : DefEq A₁ A₂ → DefEq X₁ X₂ → DefEq Y₁ Y₂ → DefEq (DCC (= A₁ X₁ Y₁)) (DCC (= A₂ X₂ Y₂))
-  | comp_cong    : DefEq x₁ x₂ → DefEq y₁ y₂ → DefEq (DCC (∘ x₁ y₁)) (DCC (∘ x₂ y₂))
   | eta_quot₁    : DefEq (DCC (`B₁ x₁)) (DCC ((Λ A₁ B₂ (`(Σ A B₃) x₁)) c))
   | eta_quot     : DefEq (DCC (`τ₁ (`τ₂ x))) (DCC (Λ τ₁ (`τ₁ τ₂) (`(Σ τ₁ (`τ₁ τ₂)) x)))
   | curr_fst     : DefEq (DCC ((Λ A B (∘ x (Fst B₂))) y)) (DCC (`(B y) (x y)))
-  | quot_pi      : DefEq (DCC (Π (`τ₁ A) (`τ₁ B))) (DCC (`τ₁ ((Π (`𝟙 A) (`𝟙 B)) ∗)))
+  | quot_pi      : DefEq (DCC (Π (`τ₁ (B x)) (`τ₁ (C x)))) (DCC (`τ₁ ((Π B C) x)))
+  | quot_curr    : DefEq (DCC (∘ (`B x) (Λ A B₂ y))) (DCC (`A x))
   | cong         : DefEq x₁ x₂ → DefEq y₁ y₂ → DefEq (DCC (x₁ y₁)) (DCC (x₂ y₂))
-  | quot_cong    : DefEq B₁ B₂ → DefEq x₁ x₂ → DefEq (DCC (`B₁ x₁)) (DCC (`B₂ x₂))
+  | point₁       : (heq₁ : point_arity e₁ = 1)
+    → (heq₂ : point_arity e₂ = 1)
+    → (HeadSame e₁ e₂)
+    → DefEq (e₁.points.get ⟨0, by simp [heq₁]⟩) (e₂.points.get ⟨0, by simp [heq₂]⟩)
+    → DefEq e₁ e₂
+  | point₂       : (heq₁ : point_arity e₁ = 2)
+    → (heq₂ : point_arity e₂ = 2)
+    → (HeadSame e₁ e₂)
+    → DefEq (e₁.points.get ⟨0, by simp [heq₁]⟩) (e₂.points.get ⟨0, by simp [heq₂]⟩)
+    → DefEq (e₁.points.get ⟨1, by simp [heq₁]⟩) (e₂.points.get ⟨1, by simp [heq₂]⟩)
+    → DefEq e₁ e₂
+  | point₃       : (heq₁ : point_arity e₁ = 3)
+    → (heq₂ : point_arity e₂ = 3)
+    → (HeadSame e₁ e₂)
+    → DefEq (e₁.points.get ⟨0, by simp [heq₁]⟩) (e₂.points.get ⟨0, by simp [heq₂]⟩)
+    → DefEq (e₁.points.get ⟨1, by simp [heq₁]⟩) (e₂.points.get ⟨1, by simp [heq₂]⟩)
+    → DefEq (e₁.points.get ⟨2, by simp [heq₁]⟩) (e₂.points.get ⟨2, by simp [heq₂]⟩)
+    → DefEq e₁ e₂
 
 scoped syntax gen_dcc "≡" gen_dcc : term
 
@@ -127,17 +172,29 @@ theorem refl : A ≡ A := .mk .refl
 end DefEq
 
 open Dsl in
-def Nat'.B : Expr := (DCC (`𝟙 𝟚))
-open Dsl in
-def Nat'.C : Expr := (DCC (𝟚.Rec (`𝟙 (`𝟚 (Sort 0))) (`𝟙 (`𝟚 𝟙)) (`𝟙 (`𝟚 𝟘))))
+theorem DefEq.pi_cong (h₁ : B₁ ≡ B₂) (h₂ : C₁ ≡ C₂) : (Π B₁ C₁) ≡ (Π B₂ C₂) :=
+  .point₂ rfl rfl (by constructor) h₁ h₂
 
 open Dsl in
-def Nat' : Expr := (DCC ((W Nat'.B Nat'.C) ∗))
+theorem DefEq.quot_cong (h₁ : B₁ ≡ B₂) (h₂ : x₁ ≡ x₂) : (`B₁ x₁) ≡ (`B₂ x₂) :=
+  .point₂ rfl rfl (by constructor) h₁ h₂
 
-scoped syntax "ℕ" : gen_dcc
+open Dsl in
+theorem DefEq.curr_cong (h₁ : A₁ ≡ A₂) (h₂ : B₁ ≡ B₂) (h₃ : x₁ ≡ x₂) : (Λ A₁ B₁ x₁) ≡ (Λ A₂ B₂ x₂) :=
+  .point₃ rfl rfl (by constructor) h₁ h₂ h₃
 
-macro_rules
-  | `(DCC[$_ty] ℕ) => `(Expr.Nat')
+open Dsl in
+theorem DefEq.sigma_cong (h₁ : B₁ ≡ B₂) (h₂ : C₁ ≡ C₂) : (Σ B₁ C₁) ≡ (Σ B₂ C₂) :=
+  .point₂ rfl rfl (by constructor) h₁ h₂
+
+open Dsl in
+theorem DefEq.quot_pi' : (Π (`τ₁ A) (`τ₁ B)) ≡ (`τ₁ ((Π (`𝟙 A) (`𝟙 B)) ∗)) := by
+  apply DefEq.symm
+  · apply DefEq.trans
+    · exact .symm DefEq.quot_pi
+    · apply DefEq.pi_cong
+      · exact DefEq.quot_cong .refl (.mk (.single .quot))
+      · exact DefEq.quot_cong .refl (.mk (.single .quot))
 
 theorem Judge.mk_id (h₁ : A ∶ (Sort u)) (h₂ : x ∶ A) : ((Id A) x) ∶ A :=
   .conv (.app (.id h₁) h₂.quot_ty) (DefEq.refl.quot₂)
@@ -155,7 +212,7 @@ theorem Judge.mk_arrow (h₁ : A ∶ Sort u) (h₂ : B ∶ Sort v) : (→ A B) �
             · exact .refl
             · apply DefEq.quot_cong .refl
               · apply DefEq.trans
-                · exact DefEq.symm .quot_pi
+                · exact DefEq.symm .quot_pi'
                 · apply DefEq.symm
                   · apply DefEq.pi_cong .refl
                     · exact DefEq.eta_quot.symm
@@ -174,105 +231,8 @@ theorem Judge.quot₂' (h₁ : A ∶ Sort u) (h₂ : B ∶ Sort v) (h₃ : x ∶
     · apply DefEq.pi_cong .refl
       · apply DefEq.quot_cong .refl
         · apply DefEq.trans
-          · exact DefEq.quot_pi.symm
+          · exact DefEq.quot_pi'.symm
           · apply DefEq.pi_cong .refl .eta_quot
     · exact .refl
-
-theorem Nat'.judge : ℕ ∶ (Sort 1) := by
-  apply Judge.conv
-  · apply Judge.app
-    · apply Judge.w (.quot .top .bool)
-      · apply Judge.conv
-        · apply Judge.ind_bool
-          · exact Judge.quot₂' .top .bool .sort
-          · apply Judge.conv
-            · exact Judge.quot₂ .top .bool .top
-            · apply DefEq.cong
-              · apply DefEq.pi_cong .refl
-                · exact DefEq.quot_cong .refl (.symm .quot_pi)
-              · exact .refl
-          · apply Judge.conv
-            · exact Judge.quot₂ .top .bool .bot
-            · apply DefEq.cong
-              · apply DefEq.pi_cong .refl
-                · exact DefEq.quot_cong .refl (.symm .quot_pi)
-              · exact .refl
-        · apply DefEq.cong
-          · apply DefEq.pi_cong .refl
-            · apply DefEq.quot_cong .refl
-              apply DefEq.pi_cong .refl
-              exact DefEq.eta_quot
-          · exact .refl
-    · exact Judge.quot_ty .tintro
-  · apply DefEq.mk
-    · exact .tail (.tail .refl (.congr_fun .quot)) .quot
-
-open Dsl in
-def Nat'.zero : Expr :=
-  DCC ((W.Sup Nat'.B Nat'.C) ∗ 𝟘₂ ((𝟘.Rec (`𝟙 (`𝟘 ℕ))) ∗))
-
-open Dsl in
-def Nat'.succ : Expr := DCC
-  (∘ ((W.Sup Nat'.B Nat'.C) ∗ 𝟙₂) (Λ ℕ (`ℕ 𝟙) (Snd (`ℕ 𝟙))))
-
-open Dsl in
-theorem Nat'.B.judge : Nat'.B ∶ (→ 𝟙 (Sort 1)) := .quot .top .bool
-
-theorem Nat'.C.judge : Nat'.C ∶ #(w_C.type (DCC 𝟙) Nat'.B 0) := by
-  apply Judge.conv
-  · apply Judge.ind_bool (Judge.quot₂' .top .bool .sort)
-    · apply Judge.conv
-      · exact Judge.quot₂ .top .bool .top
-      · apply DefEq.cong
-        · apply DefEq.pi_cong .refl
-          exact DefEq.quot_cong .refl (.symm .quot_pi)
-        · exact .refl
-    · apply Judge.conv
-      · exact Judge.quot₂ .top .bool .bot
-      · apply DefEq.cong
-        · apply DefEq.pi_cong .refl
-          exact DefEq.quot_cong .refl (.symm .quot_pi)
-        · exact .refl
-  · apply DefEq.cong
-    · apply DefEq.pi_cong .refl
-      apply DefEq.quot_cong .refl
-      apply DefEq.pi_cong .refl .eta_quot
-    · exact .refl
-
-open Dsl in
-theorem zero_well_typed : Nat'.zero ∶ ℕ := by
-  apply Judge.conv
-  · apply Judge.app
-    · apply Judge.conv
-      · apply Judge.app
-        · apply Judge.conv
-          · apply Judge.app
-            · exact Judge.w_sup Nat'.B.judge Nat'.C.judge
-            · exact Judge.quot_ty .tintro
-          · exact DefEq.mk (.tail .refl (.congr_fun .quot))
-        · apply Judge.conv .false (.symm (.mk (.tail .refl .quot)))
-      · exact DefEq.mk (.tail .refl .curr)
-    · apply Judge.conv
-      · apply Judge.app
-        · apply Judge.ind_bot
-          · exact (Judge.quot₂ .top .bot Nat'.judge)
-        · exact Judge.quot_ty .tintro
-      · apply DefEq.trans
-        · exact DefEq.mk (.tail .refl (.congr_fun .quot))
-        · apply DefEq.eta_pi
-          · apply DefEq.symm
-            · apply DefEq.trans
-              · exact DefEq.mk (.trans (.single .evalc) (.trans (.single .ind_bool_false) (.trans (.single (.congr_fun .quot)) (.single .quot))))
-              · exact DefEq.symm (.mk (.single .quot))
-          · apply DefEq.trans
-            · exact DefEq.mk (.single .quot)
-            · apply DefEq.symm
-              apply DefEq.trans
-              · exact DefEq.curr_fst
-              · apply DefEq.quot_cong
-                · exact DefEq.mk (.trans (.single .evalc) (.trans (.single .ind_bool_false) (.trans (.single (.congr_fun .quot)) (.single .quot))))
-                · exact DefEq.mk (.trans (.single .comp) (.single (.congr_arg .fstc)))
-  · apply DefEq.mk (.trans (.single .curr) (.trans (.single .comp) (.trans (.single (.congr_arg .fstc)) (.trans (.single .comp) (.single (.congr_arg .fstc))))))
-    
 
 end Expr
